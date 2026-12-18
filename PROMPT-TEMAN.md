@@ -3,7 +3,7 @@
 ## Persiapan sekali (di komputer teman)
 1. Install Node.js (LTS) dan Git. Login GitHub di Git (akan muncul jendela browser saat pertama push).
 2. Pastikan sudah diundang sebagai collaborator repo `hananvisual50-star/planet-management`.
-3. (Opsional, hanya untuk uji di Google asli) buat project Apps Script TES milik sendiri, aktifkan Apps Script API di https://script.google.com/home/usersettings, lalu `npx @google/clasp login`.
+3. Pekerjaan sehari-hari cukup memakai **preview lokal** (tanpa akun Google). Akses Editor ke project Apps Script (lihat bagian di bawah) hanya dibutuhkan untuk melihat log eksekusi atau menjalankan fungsi manual di Google asli.
 4. Clone dan buka foldernya di Claude Code:
 ```powershell
 git clone https://github.com/hananvisual50-star/planet-management.git
@@ -47,6 +47,14 @@ SELESAI:
   (merge ke main otomatis men-deploy ke produksi, jadi hanya setelah PR ditinjau).
 - Beri ringkasan: apa yang berubah, cara mengujinya, dan risiko/migrasi Sheet bila ada.
 ```
+
+## Akses penuh untuk teman (dilakukan pemilik)
+1. **GitHub:** Settings -> Collaborators -> Add people -> peran **Write** (atau Admin bila benar-benar setara).
+2. **Apps Script produksi:** buka project -> **Bagikan** -> email Google teman -> **Editor**. Teman bisa melihat/mengubah kode, melihat log, dan menjalankan fungsi.
+3. **Google Sheet & folder Drive** (data asli): bagikan hanya bila teman perlu melihat data. Akses ke project Apps Script **tidak** otomatis memberi akses ke Sheet/Drive.
+4. Teman mengaktifkan Apps Script API di akunnya sendiri dan `npx @google/clasp login`, bila ingin memakai clasp.
+
+Catatan keamanan: Editor project dapat membaca **Script Properties** (termasuk `PEPPER`) dan bisa membuat deployment. Beri hanya ke orang yang benar-benar dipercaya. Aturan alur tetap: perubahan lewat branch + Pull Request, dan produksi di-deploy oleh GitHub Actions, bukan `clasp push` manual.
 
 ## Kalau teman hanya ingin mencoba tampilan
 Cukup `node preview/server.js` lalu buka http://127.0.0.1:5173. Tidak perlu akun Google atau clasp.
