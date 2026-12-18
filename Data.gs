@@ -1,0 +1,193 @@
+/**
+ * Data.gs — akses Google Sheets: baca/tulis tabel, kunci, log aktivitas, dan setup awal.
+ * Semua tab disimpan sebagai tabel: baris 1 = header, baris 2+ = data.
+ */
+
+var _ssCache = null;
+
+function ss_() {
+  if (!_ssCache) _ssCache = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  return _ssCache;
+}
+
+function tab_(nama) {
+  if (!SCHEMA[nama]) throw new Error('Tabel tidak dikenal: ' + nama);
+  var sh = ss_().getSheetByName(nama);
+  if (!sh) {
+    console.error('Tab "' + nama + '" belum ada. Jalankan setupAwal().');
+    throw new AppError('Database belum disiapkan. Hubungi admin (jalankan setupAwal).');
+  }
+  return sh;
+}
+
+/** Jalankan fn dengan kunci global supaya dua orang tidak menulis bersamaan. Jangan disarangkan. */
+function denganKunci(fn) {
+  var kunci = LockService.getScriptLock();
+  try {
+    kunci.waitLock(20000);
+  } catch (e) {
+    throw new AppError('Server sedang sibuk, coba lagi sebentar.');
+  }
+  try {
+    return fn();
+  } finally {
+    kunci.releaseLock();
+  }
+}
+
+/** Ubah nilai sel mentah dari Sheets menjadi string/angka yang konsisten. */
+function normSel_(nilai, kolom) {
+  if (KOLOM_ANGKA[kolom]) return Number(nilai) || 0;
+  if (nilai instanceof Date) {
+    // Jaga-jaga bila Sheets terlanjur mengubah teks menjadi tanggal/jam
+    return nilai.getFullYear() < 1950
+      ? Utilities.formatDate(nilai, APP.TZ, 'HH:mm')
+      : Utilities.formatDate(nilai, APP.TZ, 'yyyy-MM-dd');
+  }
+  return nilai === null || nilai === undefined ? '' : String(nilai);
+}
+
+/** Baca seluruh tabel menjadi array objek. Tiap objek punya _baris (nomor baris di sheet). */
+function bacaTabel(nama) {
+  var cache = CacheService.getScriptCache();
+  if (nama === 'users') {
+    var c = cache.get('users_v1');
+    if (c) return JSON.parse(c);
+  }
+  var sh = tab_(nama), kol = SCHEMA[nama];
+  var akhir = sh.getLastRow();
+  var hasil = [];
+  if (akhir >= 2) {
+    var nilai = sh.getRange(2, 1, akhir - 1, kol.length).getValues();
+    for (var i = 0; i < nilai.length; i++) {
+      var o = { _baris: i + 2 };
+      for (var j = 0; j < kol.length; j++) o[kol[j]] = normSel_(nilai[i][j], kol[j]);
+      hasil.push(o);
+    }
+  }
+  if (nama === 'users') {
+    try { cache.put('users_v1', JSON.stringify(hasil), 600); } catch (e) { /* terlalu besar: abaikan */ }
+  }
+  return hasil;
+}
+
+function cariId(nama, kolom, nilai) {
+  var rows = bacaTabel(nama);
+  for (var i = 0; i < rows.length; i++) if (rows[i][kolom] === nilai) return rows[i];
+  return null;
+}
+
+function baris_(nama, o) {
+  return SCHEMA[nama].map(function (k) {
+    var v = o[k];
+    return v === undefined || v === null ? '' : v;
+  });
+}
+
+function bersihCache_(nama) {
+  if (nama === 'users') CacheService.getScriptCache().remove('users_v1');
+}
+
+/** Tulis (panggil di dalam denganKunci). */
+function tambahBaris(nama, o) {
+  tab_(nama).appendRow(baris_(nama, o));
+  bersihCache_(nama);
+}
+function ubahBaris(nama, nomorBaris, o) {
+  tab_(nama).getRange(nomorBaris, 1, 1, SCHEMA[nama].length).setValues([baris_(nama, o)]);
+  bersihCache_(nama);
+}
+function hapusBaris(nama, nomorBaris) {
+  tab_(nama).deleteRow(nomorBaris);
+  bersihCache_(nama);
+}
+
+function idBaru(prefix) {
+  return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+}
+
+function sekarang_() {
+  return Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd HH:mm:ss');
+}
+
+/** Catat siapa mengubah apa. Gagal mencatat tidak boleh menggagalkan aksi utama. */
+function catatLog(pengguna, aksi, tabel, idData, ringkas) {
+  try {
+    tab_('activity_log').appendRow([
+      sekarang_(), String(pengguna || '-'), String(aksi), String(tabel || ''),
+      String(idData || ''), String(ringkas || '').slice(0, 300)
+    ]);
+  } catch (e) {
+    console.error('Gagal catat log: ' + e);
+  }
+}
+
+/** Baca pengaturan usaha (app_config) + nilai default. */
+function bacaConfig() {
+  var cfg = {};
+  Object.keys(CONFIG_DEFAULT).forEach(function (k) { cfg[k] = CONFIG_DEFAULT[k]; });
+  bacaTabel('app_config').forEach(function (r) { if (r.kunci in CONFIG_DEFAULT) cfg[r.kunci] = r.isi; });
+  return cfg;
+}
+
+// ---------------------------------------------------------------------------
+// SETUP (dijalankan manual dari editor Apps Script, bukan dari web app)
+// ---------------------------------------------------------------------------
+
+/**
+ * Membuat semua tab + header bila belum ada. Aman dijalankan berulang kali.
+ * Butuh Script Property SPREADSHEET_ID.
+ */
+function setupAwal() {
+  var ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  Object.keys(SCHEMA).forEach(function (nama) {
+    var kol = SCHEMA[nama];
+    var sh = ss.getSheetByName(nama);
+    if (sh) return;
+    sh = ss.insertSheet(nama);
+    sh.getRange(1, 1, 1, kol.length).setValues([kol]).setFontWeight('bold').setBackground('#e5e7eb');
+    sh.setFrozenRows(1);
+    // Kolom non-angka dijadikan teks polos: tanggal/jam tidak diubah otomatis, dan "=..." tidak dianggap rumus.
+    kol.forEach(function (k, i) {
+      if (!KOLOM_ANGKA[k]) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    });
+    if (kol.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), kol.length - sh.getMaxColumns());
+  });
+  // Hapus tab bawaan kosong
+  ['Sheet1', 'Lembar1', 'Sheet 1'].forEach(function (n) {
+    var s = ss.getSheetByName(n);
+    if (s && ss.getSheets().length > 1) ss.deleteSheet(s);
+  });
+  // Isi pengaturan default
+  var ada = {};
+  bacaTabel('app_config').forEach(function (r) { ada[r.kunci] = true; });
+  Object.keys(CONFIG_DEFAULT).forEach(function (k) {
+    if (!ada[k]) tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] });
+  });
+  Logger.log('Setup tab selesai.');
+}
+
+/**
+ * Jalan pintas untuk pemula: membuat Spreadsheet, folder nota, folder backup, PEPPER,
+ * lalu menyiapkan semua tab. Hanya mengisi yang belum ada (tidak menimpa).
+ */
+function setupOtomatis() {
+  var p = PropertiesService.getScriptProperties();
+  var sekarangProp = p.getProperties();
+  if (!sekarangProp.SPREADSHEET_ID) {
+    p.setProperty('SPREADSHEET_ID', SpreadsheetApp.create('Planet Production - Data').getId());
+  }
+  if (!sekarangProp.NOTA_FOLDER_ID) {
+    p.setProperty('NOTA_FOLDER_ID', DriveApp.createFolder('Planet Production - Foto Nota').getId());
+  }
+  if (!sekarangProp.BACKUP_FOLDER_ID) {
+    p.setProperty('BACKUP_FOLDER_ID', DriveApp.createFolder('Planet Production - Backup').getId());
+  }
+  if (!sekarangProp.PEPPER) {
+    // PEPPER = rahasia tambahan untuk hash password. Jangan diganti setelah ada akun.
+    p.setProperty('PEPPER', sha256_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()));
+  }
+  _ssCache = null;
+  setupAwal();
+  Logger.log('Siap. Spreadsheet: ' + SpreadsheetApp.openById(p.getProperty('SPREADSHEET_ID')).getUrl());
+}

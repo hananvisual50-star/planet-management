@@ -1,0 +1,251 @@
+/**
+ * Auth.gs — hash password, login/sesi, ganti password, dan kelola akun (admin).
+ * Password disimpan sebagai SHA-256 (pepper + salt + password, diputar HASH_RONDE kali).
+ * Hash dan salt TIDAK PERNAH dikirim ke frontend.
+ */
+
+// --- Utilitas kripto -------------------------------------------------------
+
+function hex_(bytes) {
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function sha256_(teks) {
+  return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, teks, Utilities.Charset.UTF_8));
+}
+
+function hashPassword_(password, salt) {
+  var h = sha256_(prop_('PEPPER') + ':' + salt + ':' + password);
+  for (var i = 1; i < APP.HASH_RONDE; i++) h = sha256_(h + salt);
+  return h;
+}
+
+function buatSalt_() {
+  return sha256_(Utilities.getUuid() + Date.now() + Math.random()).slice(0, 32);
+}
+
+/** Bandingkan string tanpa berhenti di karakter pertama yang beda. */
+function samaAman_(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  var d = 0;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+function passwordAcak_() {
+  var abj = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  var seed = sha256_(Utilities.getUuid() + Math.random() + Date.now());
+  var hasil = '';
+  for (var i = 0; i < 10; i++) hasil += abj.charAt(parseInt(seed.substr(i * 2, 2), 16) % abj.length);
+  return hasil + '7a'; // pastikan ada huruf dan angka
+}
+
+function validasiPasswordBaru_(pw, username) {
+  if (typeof pw !== 'string' || pw.length < 8 || pw.length > 100) throw new AppError('Password baru 8–100 karakter.');
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) throw new AppError('Password baru harus berisi huruf dan angka.');
+  if (pw.toLowerCase() === String(username).toLowerCase()) throw new AppError('Password tidak boleh sama dengan username.');
+}
+
+function publik_(u) {
+  return { id: u.id, username: u.username, nama: u.nama, role: u.role, wajibGanti: u.wajib_ganti === 1 };
+}
+
+// --- Sesi ------------------------------------------------------------------
+
+/** Buat sesi baru (panggil di dalam kunci). Mengembalikan token mentah (hanya hash-nya disimpan). */
+function buatSesi_(userId) {
+  var token = sha256_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random());
+  var now = Date.now();
+  // Bersihkan sesi kedaluwarsa (dari bawah agar nomor baris tidak bergeser)
+  var rows = bacaTabel('sessions');
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i].kadaluarsa_ms < now) hapusBaris('sessions', rows[i]._baris);
+  tambahBaris('sessions', {
+    token_hash: sha256_(token), user_id: userId, dibuat_ms: now,
+    kadaluarsa_ms: now + APP.SESI_JAM * 3600 * 1000
+  });
+  return token;
+}
+
+function hapusSesiUser_(userId) {
+  var rows = bacaTabel('sessions');
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i].user_id === userId) hapusBaris('sessions', rows[i]._baris);
+}
+
+/**
+ * Periksa token. Dipanggil di AWAL setiap aksi non-publik.
+ * Mengembalikan konteks pengguna (tanpa hash/salt).
+ */
+function periksaSesi(token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) throw new AppError('Silakan login dulu.', 'SESI');
+  var th = sha256_(token), cache = CacheService.getScriptCache(), s = null;
+  var c = cache.get('ses_' + th);
+  if (c) {
+    s = JSON.parse(c);
+  } else {
+    var r = cariId('sessions', 'token_hash', th);
+    if (r) {
+      s = { uid: r.user_id, dibuat: r.dibuat_ms, exp: r.kadaluarsa_ms };
+      var ttl = Math.min(21600, Math.floor((s.exp - Date.now()) / 1000));
+      if (ttl > 0) cache.put('ses_' + th, JSON.stringify(s), ttl);
+    }
+  }
+  if (!s || s.exp < Date.now()) throw new AppError('Sesi habis. Silakan login lagi.', 'SESI');
+  var u = cariId('users', 'id', s.uid);
+  // cabut_ms: dinaikkan saat password diganti/direset atau akun diubah → semua sesi lama batal
+  if (!u || u.aktif !== 1 || s.dibuat <= u.cabut_ms) throw new AppError('Sesi tidak berlaku. Silakan login lagi.', 'SESI');
+  return { id: u.id, username: u.username, nama: u.nama, role: u.role, wajibGanti: u.wajib_ganti === 1, token: token };
+}
+
+// --- Aksi (dipanggil lewat dispatcher api() di Main.gs) --------------------
+
+function aksiLogin(_, p) {
+  var uname = String(p.username || '').trim().toLowerCase();
+  var pw = String(p.password || '');
+  if (!uname || !pw || uname.length > 40 || pw.length > 200) throw new AppError('Username dan password wajib diisi.');
+
+  var cache = CacheService.getScriptCache(), kk = 'gagal_' + uname;
+  var gagal = Number(cache.get(kk) || 0);
+  if (gagal >= APP.LOGIN_MAKS_GAGAL) throw new AppError('Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.');
+
+  var u = cariId('users', 'username', uname);
+  var h = hashPassword_(pw, u ? u.salt : 'tidak-ada'); // tetap hitung agar waktu respons seragam
+  if (!u || u.aktif !== 1 || !samaAman_(h, u.hash)) {
+    cache.put(kk, String(gagal + 1), APP.LOGIN_KUNCI_DETIK);
+    catatLog(uname, 'login_gagal', 'users', '', 'Percobaan login gagal');
+    throw new AppError('Username atau password salah.');
+  }
+  cache.remove(kk);
+
+  var token = denganKunci(function () {
+    var t = buatSesi_(u.id);
+    var baru = cariId('users', 'id', u.id);
+    baru.login_terakhir = sekarang_();
+    ubahBaris('users', baru._baris, baru);
+    return t;
+  });
+  catatLog(u.username, 'login', 'users', u.id, 'Login berhasil');
+  return { token: token, user: publik_(u) };
+}
+
+function aksiLogout(user) {
+  denganKunci(function () {
+    var r = cariId('sessions', 'token_hash', sha256_(user.token));
+    if (r) hapusBaris('sessions', r._baris);
+  });
+  CacheService.getScriptCache().remove('ses_' + sha256_(user.token));
+  return true;
+}
+
+function aksiMe(user) {
+  var edit = Object.keys(JENIS).filter(function (j) { return bisaEdit_(user, j); });
+  var jenis = {};
+  Object.keys(JENIS).forEach(function (j) {
+    var m = JENIS[j];
+    jenis[j] = { label: m.label, warna: m.warna, detail_label: m.detail_label, detail_wajib: m.detail_wajib, pakai_alat: m.pakai_alat };
+  });
+  return { user: publik_(cariId('users', 'id', user.id)), config: bacaConfig(), jenis: jenis, edit: edit, bisaAlat: bisaAlat_(user) };
+}
+
+function aksiGantiPassword(user, p) {
+  var lama = String(p.lama || ''), baru = String(p.baru || '');
+  validasiPasswordBaru_(baru, user.username);
+  var tokenBaru = denganKunci(function () {
+    var u = cariId('users', 'id', user.id);
+    if (!samaAman_(hashPassword_(lama, u.salt), u.hash)) throw new AppError('Password lama salah.');
+    if (lama === baru) throw new AppError('Password baru harus berbeda dari yang lama.');
+    u.salt = buatSalt_();
+    u.hash = hashPassword_(baru, u.salt);
+    u.wajib_ganti = 0;
+    u.cabut_ms = Date.now() - 1; // batalkan semua sesi lama
+    ubahBaris('users', u._baris, u);
+    hapusSesiUser_(u.id);
+    return buatSesi_(u.id);
+  });
+  catatLog(user.username, 'ganti_password', 'users', user.id, 'Password diganti');
+  return { token: tokenBaru };
+}
+
+// --- Kelola akun (admin) ---------------------------------------------------
+
+function aksiUserList() {
+  return bacaTabel('users').map(function (u) {
+    return { id: u.id, username: u.username, nama: u.nama, role: u.role, aktif: u.aktif === 1, wajibGanti: u.wajib_ganti === 1, login_terakhir: u.login_terakhir };
+  });
+}
+
+function aksiUserSimpan(admin, p) {
+  var nama = teks_(p.nama, 'Nama', 60, true);
+  var role = String(p.role || '');
+  if (ROLES.indexOf(role) < 0) throw new AppError('Peran tidak valid.');
+  var aktif = p.aktif === false || p.aktif === 0 ? 0 : 1;
+
+  if (!p.id) { // akun baru
+    var uname = String(p.username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_.]{3,20}$/.test(uname)) throw new AppError('Username 3–20 karakter: huruf kecil, angka, titik, garis bawah.');
+    var pwSementara = passwordAcak_();
+    denganKunci(function () {
+      if (cariId('users', 'username', uname)) throw new AppError('Username sudah dipakai.');
+      var salt = buatSalt_();
+      tambahBaris('users', {
+        id: idBaru('U'), username: uname, nama: nama, role: role, salt: salt,
+        hash: hashPassword_(pwSementara, salt), wajib_ganti: 1, aktif: 1, cabut_ms: 0,
+        dibuat: sekarang_(), login_terakhir: ''
+      });
+    });
+    catatLog(admin.username, 'tambah_akun', 'users', uname, 'Akun baru ' + uname + ' (' + role + ')');
+    return { username: uname, passwordSementara: pwSementara };
+  }
+
+  denganKunci(function () {
+    var u = cariId('users', 'id', String(p.id));
+    if (!u) throw new AppError('Akun tidak ditemukan.');
+    if (u.id === admin.id && (role !== u.role || aktif !== 1)) {
+      throw new AppError('Anda tidak bisa mengubah peran atau menonaktifkan akun sendiri.');
+    }
+    var berubah = role !== u.role || aktif !== u.aktif;
+    u.nama = nama; u.role = role; u.aktif = aktif;
+    if (berubah) { u.cabut_ms = Date.now() - 1; hapusSesiUser_(u.id); }
+    ubahBaris('users', u._baris, u);
+  });
+  catatLog(admin.username, 'ubah_akun', 'users', String(p.id), 'Ubah akun: peran ' + role + ', aktif ' + aktif);
+  return { ok: true };
+}
+
+function aksiUserReset(admin, p) {
+  var pw = passwordAcak_();
+  var uname = denganKunci(function () {
+    var u = cariId('users', 'id', String(p.id || ''));
+    if (!u) throw new AppError('Akun tidak ditemukan.');
+    u.salt = buatSalt_();
+    u.hash = hashPassword_(pw, u.salt);
+    u.wajib_ganti = 1;
+    u.cabut_ms = Date.now() - 1;
+    ubahBaris('users', u._baris, u);
+    hapusSesiUser_(u.id);
+    return u.username;
+  });
+  catatLog(admin.username, 'reset_password', 'users', String(p.id), 'Reset password ' + uname);
+  return { username: uname, passwordSementara: pw };
+}
+
+// --- Admin pertama (dijalankan manual dari editor Apps Script) -------------
+
+/**
+ * Membuat akun admin pertama dengan password acak yang ditampilkan di Log eksekusi.
+ * Admin wajib menggantinya saat login pertama. Menolak jalan jika sudah ada admin.
+ */
+function buatAdminPertama() {
+  var ada = bacaTabel('users').some(function (u) { return u.role === 'admin'; });
+  if (ada) { Logger.log('Admin sudah ada. Tidak ada yang dibuat.'); return; }
+  var pw = passwordAcak_();
+  denganKunci(function () {
+    var salt = buatSalt_();
+    tambahBaris('users', {
+      id: idBaru('U'), username: 'admin', nama: 'Administrator', role: 'admin', salt: salt,
+      hash: hashPassword_(pw, salt), wajib_ganti: 1, aktif: 1, cabut_ms: 0,
+      dibuat: sekarang_(), login_terakhir: ''
+    });
+  });
+  catatLog('sistem', 'buat_admin', 'users', 'admin', 'Admin pertama dibuat');
+  Logger.log('ADMIN DIBUAT.\nUsername: admin\nPassword sementara: ' + pw + '\nSegera login dan ganti password. Catat sekarang, tidak akan ditampilkan lagi.');
+}
