@@ -11,7 +11,7 @@ function AppError(pesan, kode) {
 }
 
 var APP = {
-  NAMA: 'Planet Production',
+  NAMA: 'RD Production',
   TZ: 'Asia/Jakarta',
   SESI_JAM: 12,                    // masa berlaku sesi login
   HASH_RONDE: 200,                 // jumlah putaran SHA-256 (JANGAN diubah setelah ada akun, password lama jadi tidak cocok)
@@ -64,7 +64,7 @@ var KOLOM_ANGKA = {
 };
 
 var CONFIG_DEFAULT = {
-  nama_usaha: 'Planet Production',
+  nama_usaha: 'RD Production',
   alamat: '',
   telepon: '',
   catatan_nota: 'Terima kasih atas kepercayaan Anda.'

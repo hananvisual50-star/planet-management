@@ -6,7 +6,7 @@
 
 function doGet() {
   return HtmlService.createTemplateFromFile('index').evaluate()
-    .setTitle('Planet Production')
+    .setTitle('RD Production')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

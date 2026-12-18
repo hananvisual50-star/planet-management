@@ -1,5 +1,5 @@
 <script>
-/* Frontend Planet Production. Semua teks dari server disisipkan lewat textContent (anti-XSS). */
+/* Frontend RD Production. Semua teks dari server disisipkan lewat textContent (anti-XSS). */
 (function () {
 'use strict';
 
@@ -105,7 +105,7 @@ function tampilLogin(pesan) {
       S.token = d.token; simpanTok(d.token); mulai();
     }).catch(function (e) { er.textContent = e.message; });
   } }, [medan('Username', u), medan('Password', p), h('button', { class: 'btn pri', style: 'width:100%;margin-top:14px', type: 'submit', text: 'Masuk' }), er]);
-  app.appendChild(h('div', { class: 'login' }, [h('h1', { text: 'Planet Production' }), h('p', { class: 'sub', text: 'Jadwal & nota' }), f]));
+  app.appendChild(h('div', { class: 'login' }, [h('h1', { text: 'RD Production' }), h('p', { class: 'sub', text: 'Jadwal & nota' }), f]));
 }
 
 function tampilGanti() {
@@ -148,7 +148,7 @@ function kerangka() {
   }));
   var peran = { admin: 'Admin', editor_orkes: 'Editor Orkes', editor_vl: 'Editor VL', crew: 'Crew' }[S.user.role];
   app.appendChild(h('div', { class: 'atas' }, [
-    h('h1', { text: S.config.nama_usaha || 'Planet Production' }),
+    h('h1', { text: S.config.nama_usaha || 'RD Production' }),
     h('span', { class: 'siapa', text: S.user.nama + ' · ' + peran }),
     btn('Ganti password', 'kecil', function () { S.user.wajibGanti = false; tampilGanti(); }),
     btn('Keluar', 'kecil', function () { api('logout').catch(function () {}).then(function () { simpanTok(null); S.token = null; tampilLogin(); }); })
