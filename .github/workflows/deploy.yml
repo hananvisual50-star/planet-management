@@ -1,0 +1,39 @@
+# Otomatis: setiap merge/push ke main -> clasp push ke project Apps Script PRODUKSI.
+# Butuh secret repo CLASPRC_JSON (isi file ~/.clasprc.json). Lihat ALUR-KERJA.md.
+# Opsional: variabel repo DEPLOYMENT_ID agar URL web app ikut diperbarui ke versi terbaru.
+name: Deploy ke Apps Script
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cek sintaks
+        run: |
+          set -e
+          mkdir /tmp/cek
+          for f in *.gs; do cp "$f" "/tmp/cek/${f%.gs}.js"; node --check "/tmp/cek/${f%.gs}.js"; done
+          sed '1d;$d' js.html > /tmp/cek/js-html.js && node --check /tmp/cek/js-html.js
+      - name: Login clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC_JSON" || { echo "Secret CLASPRC_JSON belum diisi"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+      - name: Push kode
+        run: npx --yes @google/clasp@3 push --force
+      - name: Perbarui deployment web app (opsional)
+        if: ${{ vars.DEPLOYMENT_ID != '' }}
+        run: npx --yes @google/clasp@3 redeploy "${{ vars.DEPLOYMENT_ID }}" -d "Auto ${{ github.sha }}"
+      - name: Bersihkan kredensial
+        if: always()
+        run: rm -f ~/.clasprc.json

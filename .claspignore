@@ -1,3 +1,7 @@
+.github/**
+scripts/**
 **/*.md
-.clasp.json
+.clasp*.json*
 .claspignore
+.gitignore
+.git/**

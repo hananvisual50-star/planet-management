@@ -1,0 +1,22 @@
+# Dijalankan di setiap Pull Request: cek sintaks sebelum boleh digabung ke main.
+name: Cek kode
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cek sintaks .gs, js.html, dan JSON
+        run: |
+          set -e
+          mkdir /tmp/cek
+          for f in *.gs; do cp "$f" "/tmp/cek/${f%.gs}.js"; node --check "/tmp/cek/${f%.gs}.js"; done
+          sed '1d;$d' js.html > /tmp/cek/js-html.js && node --check /tmp/cek/js-html.js
+          node -e "JSON.parse(require('fs').readFileSync('appsscript.json','utf8'))"
+          echo "Semua file lolos."
