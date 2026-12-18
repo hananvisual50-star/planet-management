@@ -1,5 +1,6 @@
 .github/**
 scripts/**
+preview/**
 **/*.md
 .clasp*.json*
 .claspignore

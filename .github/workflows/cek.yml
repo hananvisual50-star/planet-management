@@ -20,3 +20,25 @@ jobs:
           sed '1d;$d' js.html > /tmp/cek/js-html.js && node --check /tmp/cek/js-html.js
           node -e "JSON.parse(require('fs').readFileSync('appsscript.json','utf8'))"
           echo "Semua file lolos."
+
+  # Otomatis menggabungkan PR dari penulis tepercaya setelah cek sintaks lolos, lalu men-deploy.
+  # Daftar tepercaya: ubah di baris "if" di bawah. Hapus job ini untuk kembali ke merge manual.
+  # Catatan: merge oleh GITHUB_TOKEN tidak memicu workflow lain, jadi deploy dipicu manual di langkah akhir.
+  otomatis-merge:
+    needs: cek
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && contains(fromJSON('["erdiweb","hananvisual50-star"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge PR lalu deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          gh pr merge "$PR_URL" --squash --delete-branch
+          gh workflow run deploy.yml --repo "$REPO" --ref main

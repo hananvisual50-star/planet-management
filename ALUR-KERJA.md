@@ -30,6 +30,15 @@ branch kamu  ->  Pull Request  ->  (cek sintaks otomatis)  ->  merge ke main  ->
 4. Salin `.clasp.test.json.contoh` menjadi `.clasp.test.json`, isi `scriptId` project **tes** milik sendiri. File ini tidak masuk git.
 5. Di project tes, jalankan `setupOtomatis` lalu `buatAdminPertama` (data tes terpisah dari produksi).
 
+## Preview lokal (tanpa deploy)
+
+```powershell
+./scripts/preview.ps1        # atau: node preview/server.js
+```
+Buka http://127.0.0.1:5173, login `admin` / `tes12345` (juga `orkes`, `vl`, `crew`).
+Hanya butuh Node.js. Kode `.gs` asli dijalankan dengan Sheets/Drive tiruan; edit `.html` cukup refresh, edit `.gs` dimuat ulang otomatis (data contoh di-reset).
+Batas: PDF di preview hanyalah salinan HTML, dan kuota/kecepatan Google tidak ikut teruji. Uji akhir lewat project TES (`./scripts/kirim-tes.ps1`).
+
 ## Kerja harian
 
 ```powershell
@@ -37,7 +46,8 @@ git checkout main
 git pull
 git checkout -b fitur-nama-singkat
 # ... edit kode ...
-./scripts/kirim-tes.ps1          # kirim ke project TES, coba di web app tes
+./scripts/preview.ps1            # coba di preview lokal (tanpa deploy)
+./scripts/kirim-tes.ps1          # (opsional) kirim ke project TES, coba di Google asli
 git add -A
 git commit -m "feat: deskripsi singkat"
 git push -u origin fitur-nama-singkat
