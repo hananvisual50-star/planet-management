@@ -14,20 +14,28 @@
   }
 
   // ---------- Buka web ----------
-  var bingkai = null, jam = null;
-  function gagal(teks) { $('tunggu').hidden = false; $('tunggu-teks').textContent = teks; $('ulang').hidden = false; }
-  function buka() {
+  var bingkai = null, jam = null, coba = 0;
+  function gagal(teks) { $('tunggu').hidden = false; $('tunggu-teks').textContent = teks; $('ulang').hidden = false; $('langsung').hidden = false; }
+  function pasangBingkai() {
     clearTimeout(jam);
     if (bingkai) { bingkai.remove(); bingkai = null; }
-    $('tunggu').hidden = false; $('ulang').hidden = true; $('tunggu-teks').textContent = 'Membuka...';
-    if (!navigator.onLine) return gagal('Tidak ada internet. Nyalakan data atau Wi-Fi, lalu coba lagi.');
+    $('tunggu').hidden = false; $('ulang').hidden = $('langsung').hidden = true; $('tunggu-teks').textContent = 'Membuka...';
+    if (!navigator.onLine) { gagal('Tidak ada internet. Nyalakan data atau Wi-Fi, lalu coba lagi.'); $('langsung').hidden = true; return; }
+    coba++;
     bingkai = document.createElement('iframe');
     bingkai.title = 'Planet Production';
     bingkai.allow = 'geolocation; clipboard-write';
+    // Tanpa cookie Google: HP yang masuk ke beberapa akun Google sering ditolak Apps Script di dalam bingkai
+    bingkai.credentialless = true;
     bingkai.src = ALAMAT;
     $('tempat').appendChild(bingkai);
-    jam = setTimeout(function () { gagal('Web belum terbuka. Periksa internet Anda, lalu coba lagi.'); }, 30000);
+    jam = setTimeout(function () {
+      if (coba < 3) pasangBingkai(); // macet: coba lagi sendiri
+      else gagal('Web belum terbuka. Periksa internet Anda, lalu coba lagi.');
+    }, 12000);
   }
+  function buka() { coba = 0; pasangBingkai(); }
+  $('langsung').href = ALAMAT;
   $('ulang').addEventListener('click', buka);
   window.addEventListener('online', function () { if (!bingkai) buka(); });
 
@@ -66,16 +74,37 @@
   $('berkas-tutup').addEventListener('click', function () { $('berkas').hidden = true; menunggu = null; });
 
   // ---------- Ajakan memasang ----------
-  var ajakan = null, terpasang = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  function tawarkan(teks, tombol) { $('pasang-teks').textContent = teks; $('pasang-ya').hidden = !tombol; $('pasang').hidden = false; }
-  if (!terpasang && !simpanan('pp_nanti')) {
+  var ajakan = null, ANDROID = /Android/.test(navigator.userAgent), JEDA = 24 * 3600 * 1000;
+  var terpasang = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var dalamAplikasi = /; wv\)|FBAN|FBAV|Instagram|Line\/|TikTok/i.test(navigator.userAgent); // browser bawaan aplikasi lain tidak bisa memasang
+  var CARA = 'Pasang di Android: tekan titik tiga di pojok kanan atas Chrome, lalu "Instal aplikasi" atau "Tambahkan ke layar utama".';
+  function tawarkan(teks, tombol) { $('pasang-teks').textContent = teks; $('pasang-ya').textContent = tombol || ''; $('pasang-ya').hidden = !tombol; $('pasang').hidden = false; }
+  if (!terpasang && !(Date.now() - Number(simpanan('pp_nanti')) < JEDA)) {
     if (IPHONE) {
-      tawarkan('Pasang di iPhone: tekan tombol Bagikan, lalu "Tambah ke Layar Utama".', false);
-    } else window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ajakan = e; tawarkan('Pasang aplikasi Planet Production di perangkat ini.', true); });
+      tawarkan('Pasang di iPhone: tekan tombol Bagikan, lalu "Tambah ke Layar Utama".');
+    } else if (ANDROID && dalamAplikasi) {
+      tawarkan('Untuk memasang aplikasi, buka halaman ini di Chrome.', 'Buka Chrome');
+    } else {
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ajakan = e; tawarkan('Pasang aplikasi Planet Production di perangkat ini.', 'Pasang'); });
+      if (ANDROID) setTimeout(function () {
+        if (ajakan) return;
+        (navigator.getInstalledRelatedApps ? navigator.getInstalledRelatedApps() : Promise.resolve([])).catch(function () { return []; }).then(function (l) {
+          if (!ajakan) tawarkan(l.length ? 'Aplikasi sudah terpasang. Buka lewat ikon Planet di HP Anda.' : CARA);
+        });
+      }, 5000);
+    }
   }
-  $('pasang-ya').addEventListener('click', function () { $('pasang').hidden = true; if (ajakan) ajakan.prompt(); ajakan = null; });
-  $('pasang-tutup').addEventListener('click', function () { $('pasang').hidden = true; simpanan('pp_nanti', '1'); });
-  window.addEventListener('appinstalled', function () { $('pasang').hidden = true; });
+  $('pasang-ya').addEventListener('click', function () {
+    if (!ajakan) { location.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end'; return; }
+    var a = ajakan; ajakan = null;
+    a.prompt();
+    a.userChoice.then(function (p) {
+      if (p.outcome === 'accepted') tawarkan('Sedang dipasang. Ikon Planet muncul di layar utama atau daftar aplikasi, bisa sampai 1 menit.');
+      else if (ANDROID) tawarkan(CARA); else $('pasang').hidden = true;
+    });
+  });
+  $('pasang-tutup').addEventListener('click', function () { $('pasang').hidden = true; simpanan('pp_nanti', String(Date.now())); });
+  window.addEventListener('appinstalled', function () { tawarkan('Aplikasi sudah terpasang. Buka lewat ikon Planet.'); });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn(e); });
   buka();
