@@ -87,7 +87,7 @@
     }).then(function (l) {
       $('notif').hidden = true;
       n.tujuan.postMessage({ pp: 'notif', alamat: l.endpoint }, n.asal);
-    }).catch(function (x) { console.warn(x); pitaNotif('Pemberitahuan belum bisa dinyalakan. Periksa internet, lalu coba lagi.'); });
+    }).catch(function (x) { console.warn(x); pitaNotif('Pemberitahuan belum bisa dinyalakan. Matikan mode pesawat dan periksa internet, lalu coba lagi. Kode: ' + (x.name + ' ' + x.message).slice(0, 120)); });
   }
   $('notif-ya').addEventListener('click', function () {
     Notification.requestPermission().then(function (p) {
