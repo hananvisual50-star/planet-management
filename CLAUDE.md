@@ -10,7 +10,6 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
-- `Impor.gs` memasukkan banyak jadwal dari daftar teks (Pengaturan). Daftar berisi data pelanggan disimpan di `impor/` (tidak ikut git)
 - `Uji.gs` "Periksa sistem": uji semua alur di Google asli memakai Spreadsheet sementara (`_ssCache` dialihkan lalu dikembalikan). Tambahkan langkah di sini kalau menambah fitur
 - `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)

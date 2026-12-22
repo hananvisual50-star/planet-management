@@ -60,13 +60,6 @@ function aksiPeriksaSistem(user) {
         harus(aksiNotaFotoGet(user, { jenis: 'orkes', id: d.orkes, indeks: 0 }).data.length > 100, 'Foto tidak bisa dibaca lagi.');
         aksiNotaFotoHapus(user, { jenis: 'orkes', id: d.orkes, indeks: 0 });
       });
-      langkah('Memasukkan catatan lama', function () {
-        var teks = '2027-01-08 ; 2027-01-09 ; malam ; orkes ; Uji impor ; video ; ; ; uji';
-        harus(aksiImporSimpan(user, { teks: teks }).jumlah === 1, 'Jadwal tidak masuk.');
-        harus(bacaTabel(JENIS.vl.sheet).some(function (r) { return r.judul.indexOf('Uji impor') >= 0 && r.tanggal_selesai === '2027-01-09'; }), 'Jadwal videotron orkes tidak terbuat.');
-        aksiImporBatal(user);
-        harus(semuaJadwal_().length === 2, 'Jadwal impor tidak bisa dibatalkan.');
-      });
       langkah('Menghapus jadwal', function () {
         aksiGajiSimpan(user, { id: d.vl, vj: '', gaji: 0 });
         bacaTabel('pembayaran').map(function (b) { return b.id; }).forEach(function (id) { aksiBayarHapus(user, { id: id }); });
