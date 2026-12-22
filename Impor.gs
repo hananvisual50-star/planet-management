@@ -1,6 +1,7 @@
 /**
  * Impor.gs — memasukkan banyak jadwal sekaligus dari daftar teks (catatan lama). Hanya admin.
- * Satu baris: tanggal ; sampai ; waktu ; jenis (orkes/vl/sewa) ; nama acara ; pakai (video+lampu+rigging) ; alamat ; nomor WA ; tulisan asli
+ * Satu baris: tanggal ; sampai ; waktu ; jenis (orkes/vl/sewa) ; nama acara ; pakai ; alamat ; nomor WA ; tulisan asli
+ * pakai = video, lampu, rigging dipisah +, boleh dengan keterangan: video(4x2)+lampu(6 beam)+rigging
  * Baris kosong dan baris berawalan # dilewati. Jadwal yang sudah ada tidak dimasukkan dua kali.
  * Data pelanggan TIDAK ditulis di repo: daftarnya ditempel admin di halaman Pengaturan.
  */
@@ -19,19 +20,21 @@ function bacaImpor_(teks) {
       if (k.length !== 9) throw new AppError('Harus ada 9 bagian yang dipisah tanda titik koma (;).');
       var jenis = JENISNYA[k[3].toLowerCase()];
       if (!jenis) throw new AppError('Jenis harus orkes, vl, atau sewa.');
-      var pakai = {};
+      var pakai = {}, ket = {};
       k[5].toLowerCase().split('+').forEach(function (x) {
         x = x.trim();
         if (!x) return;
-        if (['video', 'lampu', 'rigging'].indexOf(x) < 0) throw new AppError('Bagian "pakai" hanya boleh video, lampu, atau rigging.');
-        pakai[x] = true;
+        var m = /^(video|lampu|rigging)(?:\(([^()]*)\))?$/.exec(x);
+        if (!m) throw new AppError('Bagian "pakai" hanya boleh video, lampu, atau rigging.');
+        pakai[m[1]] = true;
+        ket[m[1]] = (m[2] || '').trim();
       });
       var d = bersihkanJadwal_(jenis, {
         tanggal_mulai: k[0], tanggal_selesai: k[1], waktu: k[2].toUpperCase(), judul: k[4], lokasi: k[6],
-        catatan: ('Catatan lama: ' + k[8]).slice(0, 500), teknis: { videotron: !!pakai.video, lighting: !!pakai.lampu, rigging: !!pakai.rigging }
+        catatan: ('Catatan lama: ' + k[8]).slice(0, 500), teknis: { videotron: !!pakai.video, lighting: !!pakai.lampu, rigging: !!pakai.rigging, ukuran: ket.video, ket_lighting: ket.lampu, ket_rigging: ket.rigging }
       });
       d.hp = hp_(k[7]);
-      hasil.push({ jenis: jenis, data: d, pakai: pakai });
+      hasil.push({ jenis: jenis, data: d, pakai: pakai, ket: ket });
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       salah.push('Baris ' + (i + 1) + ': ' + e.message);
@@ -76,7 +79,7 @@ function aksiImporSimpan(user, p) {
     function baris(jenis, d, teknis, sumber) {
       var r = {
         id: idBaru(JENIS[jenis].prefix), tanggal_mulai: d.tanggal_mulai, tanggal_selesai: d.tanggal_selesai, judul: d.judul, klien: '', lokasi: d.lokasi,
-        jam_mulai: '', jam_selesai: '', detail: '', crew: '', alat: '[]', harga: 0, catatan: d.catatan, nota_no: '', nota_foto: '[]', status: 'pasti',
+        jam_mulai: '', jam_selesai: '', detail: d.detail || '', crew: '', alat: '[]', harga: 0, catatan: d.catatan, nota_no: '', nota_foto: '[]', status: 'pasti',
         dibuat_oleh: TANDA_IMPOR, dibuat: sekarang_(), waktu: d.waktu, link_peta: '', teknis: JSON.stringify(teknis), sumber: sumber, peran: '', hp: d.hp
       };
       r.diubah = r.dibuat;
@@ -84,14 +87,15 @@ function aksiImporSimpan(user, p) {
       return r;
     }
     baru.forEach(function (x) {
-      var d = x.data, v = x.pakai;
+      var d = x.data, v = x.pakai, k = x.ket, led = v.video ? k.video || 'Ya' : '', lampu = v.lampu ? k.lampu || 'Ya' : '';
       if (x.jenis !== 'orkes') { baris(x.jenis, d, d.teknis, ''); return; }
       // Orkes yang memakai videotron/lighting: sama seperti mengisi Pembagian, jadwal videotronnya ikut dibuat (untuk VJ)
-      var o = baris('orkes', d, { pemain: '', led: v.video ? 'Ya' : '', lighting: v.lampu ? 'Ya' : '' }, '');
+      var o = baris('orkes', d, { pemain: '', led: led, lighting: lampu }, '');
       if (!v.video && !v.lampu) return;
-      var t = bersihkanKebutuhan_({ videotron: !!v.video, lighting: !!v.lampu, rigging: !!v.rigging });
+      var t = bersihkanKebutuhan_({ videotron: !!v.video, lighting: !!v.lampu, rigging: !!v.rigging, ukuran: k.video, ket_lighting: k.lampu, ket_rigging: k.rigging });
       var vl = ikutOrkes_({ status: 'pasti', catatan: d.catatan, hp: '' }, o);
       vl.judul = judulVl_(o, t);
+      vl.detail = [led ? 'LED: ' + led : '', lampu ? 'Lighting: ' + lampu : ''].filter(Boolean).join(', ').slice(0, 150);
       baris('vl', vl, t, o.id);
     });
     Object.keys(per).forEach(function (j) { tambahBanyak_(JENIS[j].sheet, per[j]); });
