@@ -50,6 +50,7 @@
     } else if (d.pp === 'simpan') {
       simpanan('pp_token', typeof d.token === 'string' && /^[0-9a-f]{64}$/.test(d.token) ? d.token : null);
     } else if (d.pp === 'notif' && typeof d.kunci === 'string' && /^[\w-]{87}$/.test(d.kunci)) {
+      e.source.postMessage({ pp: 'notif-terima' }, e.origin);
       mintaNotif(d.kunci, e.source, e.origin);
     } else if (d.pp === 'notif-lepas') {
       langganan().then(function (l) { if (l) return l.unsubscribe(); }).catch(function (x) { console.warn(x); });

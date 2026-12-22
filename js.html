@@ -57,6 +57,13 @@ function cobaPemberitahuan() {
         m.tutup(); if (x.kode === 'PUSH_MATI') kePwa({ pp: 'notif-lepas' }); galat(x);
       });
     });
+    // PWA versi lama tidak mengenal pesan ini dan diam saja
+    var jam = setTimeout(function () { window.removeEventListener('message', terima); toast('Aplikasi di HP ini masih versi lama. Tutup dari daftar aplikasi terakhir, lalu buka lagi.', true); }, 3000);
+    function terima(e) {
+      if (e.origin !== PWA || e.source !== window.top || !e.data || e.data.pp !== 'notif-terima') return;
+      clearTimeout(jam); window.removeEventListener('message', terima);
+    }
+    window.addEventListener('message', terima);
     kePwa({ pp: 'notif', kunci: d.kunci });
   }).catch(galat);
 }
