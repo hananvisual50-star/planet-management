@@ -74,6 +74,7 @@ var IKON = {
   kalender: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', alat: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   user: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5',
   log: 'M12 21a9 9 0 1 0-9-9M3 5v7h5M12 7v5l3 2', atur: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  vj: 'M3 4.5h18v12H3zM8 20.5h8M10.5 8v5l4-2.5z',
   uang: 'M3 7h18v11H3zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 12.5h.01M17.5 12.5h.01',
   daftar: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', bagi: 'M5 4h14v17H5zM9 4V3h6v1M9 10h6M9 14h6',
   artis: 'M12 14a3.5 3.5 0 0 0 3.5-3.5v-4a3.5 3.5 0 0 0-7 0v4A3.5 3.5 0 0 0 12 14zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6', lain: 'M5 12h.01M12 12h.01M19 12h.01',
@@ -378,6 +379,7 @@ function kerangka() {
   var tabs = [['kalender', 'Kalender'], ['daftar', 'Daftar']];
   if (S.edit.length) tabs.push(['uang', 'Keuangan']);
   if (bisaOrkes()) tabs.push(['bagi', 'Pembagian'], ['artis', 'Artis & MC']);
+  if (S.user.role === 'admin') tabs.push(['vj', 'Gaji VJ']);
   tabs.push(['alat', 'Alat']);
   if (S.user.role === 'admin') tabs.push(['user', 'Akun'], ['log', 'Riwayat'], ['atur', 'Pengaturan']);
   // Di HP hanya muat 5 tombol: sisanya masuk "Lainnya"
@@ -396,7 +398,7 @@ function kerangka() {
   pasangTanda();
   var konten = h('div'), isi = h('main', { class: 'isi' }, [konten, vendor()]);
   app.appendChild(isi);
-  ({ kalender: tabKalender, daftar: tabDaftar, uang: tabUang, bagi: tabBagi, artis: tabArtis, alat: tabAlat, user: tabUser, log: tabLog, atur: tabAtur })[S.tab](konten);
+  ({ kalender: tabKalender, daftar: tabDaftar, uang: tabUang, vj: tabVj, bagi: tabBagi, artis: tabArtis, alat: tabAlat, user: tabUser, log: tabLog, atur: tabAtur })[S.tab](konten);
 }
 
 function tombolAkun() {
@@ -707,6 +709,88 @@ function isiRekap(box, d) {
   box.appendChild(tabel(['Artis / MC', 'Tanggal bayar', 'Untuk', 'Jumlah'], d.bayaran.map(function (b) {
     return [h('td', null, [h('b', { text: b.judul })]), h('td', { text: fmtTgl(b.tanggal) }), h('td', { text: UNTUK[b.untuk] }), h('td', { text: rp(b.jumlah) })];
   }), 'Belum ada uang keluar untuk artis di bulan ini.'));
+}
+
+// ---------- Gaji VJ (hanya admin) ----------
+function tabVj(box) {
+  var bln = S.vjBulan || (S.vjBulan = hariIni().slice(0, 7));
+  api('gajiList', { bulan: bln }).then(function (d) {
+    kosongkan(box);
+    var ulang = function () { tabVj(box); }, belum = 0, sudah = 0, kosong = [], per = {}, urut = [];
+    d.acara.forEach(function (e) {
+      if (!e.vj || !e.gaji) kosong.push(e);
+      if (!e.vj) return;
+      if (e.dibayar_tgl) sudah += e.gaji; else belum += e.gaji;
+      if (!per[e.vj]) urut.push(per[e.vj] = { nama: e.vj, acara: [], belum: 0 });
+      per[e.vj].acara.push(e);
+      if (!e.dibayar_tgl) per[e.vj].belum += e.gaji;
+    });
+    var bulan = isianTanggal(d.bulan, { bulanSaja: true, label: 'Bulan gaji' });
+    bulan.addEventListener('change', function () { S.vjBulan = bulan.value; ulang(); });
+    box.appendChild(h('div', { class: 'kepala' }, [h('h1', { text: 'Gaji VJ' }), h('div', { class: 'bulan-vj' }, [bulan])]));
+    box.appendChild(angkaBesar([['Belum dibayar', rp(belum)], ['Sudah dibayar', rp(sudah)], ['Acara videotron', String(d.acara.length)]]));
+    if (d.lain.length) box.appendChild(h('div', { class: 'peringatan', style: 'margin:14px 0 0' }, [h('p', { text: 'Masih ada gaji yang belum dibayar di bulan lain:' }),
+      h('div', { class: 'baris-btn', style: 'margin-top:8px' }, d.lain.map(function (l) {
+        return btn(BULAN[+l.bulan.slice(5) - 1] + ' ' + l.bulan.slice(0, 4) + ': ' + rp(l.total), 'kecil', function () { S.vjBulan = l.bulan; ulang(); });
+      }))]));
+    if (!d.acara.length) box.appendChild(h('div', { class: 'kartu', style: 'margin-top:16px' }, [h('p', { class: 'kosong-pesan', text: 'Belum ada acara videotron di bulan ini.' })]));
+    function baris(e, tombol) {
+      return h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: e.judul }), e.status !== 'pasti' ? lencana(e.status) : null, h('div', { class: 'kecil-teks', text: rentangTgl(e) + (e.lokasi ? ', ' + e.lokasi : '') }),
+        e.vj ? h('div', { class: 'kecil-teks', text: (e.gaji ? rp(e.gaji) : 'VJ ' + e.vj + ', gaji belum diisi') + (e.dibayar_tgl ? ', dibayar ' + fmtTgl(e.dibayar_tgl) : '') + (e.catatan ? '. ' + e.catatan : '') }) : null])].concat(tombol));
+    }
+    if (kosong.length) box.appendChild(h('section', { class: 'kartu', style: 'margin-top:16px' }, [h('h2', { text: 'Gaji belum diisi (' + kosong.length + ')' })].concat(kosong.map(function (e) {
+      return baris(e, [btn('Isi gaji', 'pri kecil', function () { formGaji(e, d.nama, ulang); })]);
+    }))));
+    box.appendChild(h('div', { class: 'daftar lebar', style: 'margin-top:16px' }, urut.filter(function (v) { return v.acara.some(function (e) { return e.gaji; }); }).map(function (v) {
+      var isi = v.acara.filter(function (e) { return e.gaji; }), utang = isi.filter(function (e) { return !e.dibayar_tgl; });
+      return h('article', { class: 'kartu gaji-vj' }, [h('h2', null, [v.nama, utang.length ? lencana('tentatif', 'Belum dibayar') : lencana('baik', 'Sudah dibayar')]),
+        h('p', { class: 'kecil-teks', text: isi.length + ' acara' + (utang.length ? ', belum dibayar ' + rp(v.belum) : '') })].concat(isi.map(function (e) {
+          return baris(e, [e.dibayar_tgl ? btn('Batal bayar', 'kecil', function () {
+            konfirmasi('Tandai gaji ' + v.nama + ' untuk "' + e.judul + '" sebagai belum dibayar?', 'Ya, belum dibayar', function () { api('gajiBatal', { id: e.id }).then(function () { toast('Ditandai belum dibayar.'); ulang(); }).catch(galat); });
+          }) : btn('Ubah', 'kecil', function () { formGaji(e, d.nama, ulang); })]);
+        }), [h('div', { class: 'baris-btn' }, [utang.length ? btn('Bayar gaji', 'pri kecil', function () { formBayarGaji(v.nama, utang, d.hariIni, ulang); }) : null,
+          btn('Kirim rincian ke WhatsApp', 'kecil', function () { kirimWA(pesanGaji(v.nama, d.bulan, isi)); })])]));
+    })));
+  }).catch(galat);
+}
+
+function formGaji(e, nama, selesai) {
+  var vj = h('input', { maxlength: 60, value: e.vj }), gaji = h('input', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', value: e.gaji || '' }), cat = h('input', { maxlength: 200, value: e.catatan });
+  var sebut = h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: rp(e.gaji) }), er = h('div', { class: 'galat' });
+  gaji.addEventListener('input', function () { sebut.textContent = rp(gaji.value); });
+  var m = modal('Gaji VJ: ' + e.judul, [h('p', { class: 'kecil-teks', text: rentangTgl(e) }), medan('Nama VJ', vj), saranke(vj, nama), h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: 'VJ dari luar juga bisa, ketik saja namanya.' }),
+    medan('Gaji untuk acara ini (Rp)', gaji), sebut, medan('Catatan (boleh kosong)', cat), er], [btn('Batal', '', function () { m.tutup(); }), btn('Simpan', 'pri', function () {
+      er.textContent = '';
+      api('gajiSimpan', { id: e.id, vj: vj.value, gaji: gaji.value, catatan: cat.value }).then(function () { m.tutup(); toast('Gaji tersimpan.'); selesai(); }).catch(function (x) { er.textContent = x.message; });
+    })], false, true);
+}
+
+/** Bayar satu acara atau beberapa sekaligus. Acara yang belum selesai tidak dicentang dari awal. */
+function formBayarGaji(nama, daftar, ini, selesai) {
+  var tgl = isianTanggal(hariIni()), er = h('div', { class: 'galat' }), jumlah = h('b');
+  var c = daftar.map(function (e) {
+    var k = centang(e.judul + ', ' + rentangTgl(e) + ': ' + rp(e.gaji) + (e.tanggal_selesai > ini ? ' (acara belum selesai)' : ''), e.tanggal_selesai <= ini);
+    k.input.addEventListener('change', hitung);
+    return { e: e, k: k };
+  });
+  function pilih() { return c.filter(function (x) { return x.k.input.checked; }).map(function (x) { return x.e; }); }
+  function total() { return pilih().reduce(function (n, e) { return n + e.gaji; }, 0); }
+  function hitung() { jumlah.textContent = rp(total()); }
+  hitung();
+  var m = modal('Bayar gaji ' + nama, [h('p', { class: 'kecil-teks', text: 'Centang acara yang dibayar sekarang. Bisa satu acara saja atau sekaligus.' })].concat(c.map(function (x) { return x.k.el; }), [
+    h('p', { class: 'total-gaji' }, ['Total: ', jumlah]), medan('Tanggal bayar', tgl), er]), [btn('Batal', '', function () { m.tutup(); }), btn('Tandai sudah dibayar', 'pri', function () {
+      er.textContent = '';
+      api('gajiBayar', { ids: pilih().map(function (e) { return e.id; }), tanggal: tgl.value, total: total() }).then(function () { m.tutup(); toast('Gaji ' + nama + ' tercatat sudah dibayar.'); selesai(); }).catch(function (x) { er.textContent = x.message; });
+    })], false, true);
+}
+
+function pesanGaji(nama, bulan, daftar) {
+  var belum = 0, semua = 0;
+  var b = daftar.map(function (e, i) {
+    semua += e.gaji; if (!e.dibayar_tgl) belum += e.gaji;
+    return (i + 1) + '. ' + rentangTgl(e) + '\n' + e.judul + '\n' + rp(e.gaji) + (e.dibayar_tgl ? ' (dibayar ' + fmtTgl(e.dibayar_tgl) + ')' : ' (belum dibayar)');
+  });
+  return '*GAJI VJ ' + nama.toUpperCase() + '*\n' + BULAN[+bulan.slice(5) - 1] + ' ' + bulan.slice(0, 4) + '\n\n' + b.join('\n\n') + '\n\nTotal: ' + rp(semua) + '\nSudah dibayar: ' + rp(semua - belum) + '\n*Belum dibayar: ' + rp(belum) + '*';
 }
 
 // ---------- Daftar jadwal & arsip ----------

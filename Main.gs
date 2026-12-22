@@ -56,6 +56,11 @@ function rute_() {
   notaFotoGet:    { fn: aksiNotaFotoGet, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   notaFotoHapus:  { fn: aksiNotaFotoHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
+  gajiList:       { fn: aksiGajiList, roles: ADMIN },
+  gajiSimpan:     { fn: aksiGajiSimpan, roles: ADMIN },
+  gajiBayar:      { fn: aksiGajiBayar, roles: ADMIN },
+  gajiBatal:      { fn: aksiGajiBatal, roles: ADMIN },
+
   userList:       { fn: aksiUserList, roles: ADMIN },
   userSimpan:     { fn: aksiUserSimpan, roles: ADMIN },
   userReset:      { fn: aksiUserReset, roles: ADMIN },
