@@ -49,6 +49,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Bentrok hanya pemberitahuan, jadwal tetap boleh disimpan.
 - Jadwal yang punya pembayaran tidak bisa dihapus.
 - Rekap bulanan: uang masuk menurut tanggal bayar; acara, harga, dan sisa menurut tanggal acara. Acara batal tidak ditagih.
+- Harga di jadwal Artis & MC adalah uang KELUAR (bayaran ke artis, `JENIS.talent.biaya`): tidak ditagih, tidak dihitung uang masuk, tanpa invoice/kwitansi.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
 - Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").

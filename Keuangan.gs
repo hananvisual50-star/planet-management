@@ -1,5 +1,6 @@
 /**
  * Keuangan.gs — tagihan yang belum lunas, rekap bulanan, dan ringkasan pengingat di halaman utama.
+ * Bayaran artis (JENIS.biaya) adalah uang keluar: tidak masuk tagihan, di rekap dihitung terpisah.
  * Hanya menghitung jenis jadwal yang boleh diurus akun tersebut. Jadwal berstatus "batal" tidak ditagih.
  */
 
@@ -13,7 +14,7 @@ function besok_(tgl) {
 /** Jadwal yang belum lunas, acara paling lama lebih dulu. */
 function belumLunas_(user, jadwal, bayar) {
   return jadwal.filter(function (r) {
-    return bisaEdit_(user, r._jenis) && r.status !== 'batal' && r.harga > (bayar[r.id] || 0);
+    return !JENIS[r._jenis].biaya && bisaEdit_(user, r._jenis) && r.status !== 'batal' && r.harga > (bayar[r.id] || 0);
   }).sort(urutWaktu_);
 }
 
@@ -43,19 +44,19 @@ function aksiTagihanList(user) {
     hariIni: hariIni_(),
     events: belumLunas_(user, semua, bm).map(function (r) { return keEvent_(r, user, am, bm); }),
     // Jadwal yang menempel ke orkes tidak dihitung: harganya sering sudah masuk harga orkes
-    tanpaHarga: semua.filter(function (r) { return bisaEdit_(user, r._jenis) && r.status !== 'batal' && !r.harga && !r.sumber; }).length
+    tanpaHarga: semua.filter(function (r) { return !JENIS[r._jenis].biaya && bisaEdit_(user, r._jenis) && r.status !== 'batal' && !r.harga && !r.sumber; }).length
   };
 }
 
 /**
- * p = { bulan: 'YYYY-MM' }. Uang masuk dihitung dari tanggal bayar;
+ * p = { bulan: 'YYYY-MM' }. jenis & pembayaran = uang masuk, artis = uang keluar (null kalau tidak mengurus artis). Uang dihitung dari tanggal bayar;
  * jumlah acara, nilai, dan sisa dihitung dari acara yang mulai di bulan itu.
  */
 function aksiRekap(user, p) {
   var bulan = String(p.bulan || '');
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(bulan)) throw new AppError('Bulan tidak valid.');
   var bm = petaBayar_(), per = {}, judul = {};
-  Object.keys(JENIS).forEach(function (j) { if (bisaEdit_(user, j)) per[j] = { jenis: j, acara: 0, nilai: 0, sisa: 0, masuk: 0 }; });
+  Object.keys(JENIS).forEach(function (j) { if (bisaEdit_(user, j)) per[j] = { jenis: j, acara: 0, nilai: 0, sisa: 0, masuk: 0 }; }); // untuk artis, masuk = uang yang sudah diberikan
   semuaJadwal_().forEach(function (r) {
     var x = per[r._jenis];
     if (!x) return;
@@ -70,9 +71,14 @@ function aksiRekap(user, p) {
   bayar.sort(function (a, b) { return (b.tanggal + b.kwitansi_no).localeCompare(a.tanggal + a.kwitansi_no); });
   return {
     bulan: bulan,
-    jenis: Object.keys(per).map(function (j) { return per[j]; }),
-    pembayaran: bayar.map(function (b) {
-      return { tanggal: b.tanggal, jumlah: b.jumlah, untuk: b.untuk, terima_dari: b.terima_dari, kwitansi_no: b.kwitansi_no, judul: judul[b.jadwal_id] || '' };
-    })
+    jenis: Object.keys(per).filter(function (j) { return !JENIS[j].biaya; }).map(function (j) { return per[j]; }),
+    artis: per.talent || null,
+    pembayaran: baris(false),
+    bayaran: baris(true)
   };
+  function baris(biaya) {
+    return bayar.filter(function (b) { return !!JENIS[b.jenis].biaya === biaya; }).map(function (b) {
+      return { tanggal: b.tanggal, jumlah: b.jumlah, untuk: b.untuk, terima_dari: b.terima_dari, kwitansi_no: b.kwitansi_no, judul: judul[b.jadwal_id] || '' };
+    });
+  }
 }

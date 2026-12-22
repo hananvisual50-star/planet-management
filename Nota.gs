@@ -44,6 +44,7 @@ function aksiTagihan(user, p) {
 function aksiInvoiceBuat(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
+  if (JENIS[jenis].biaya) throw new AppError('Bayaran artis tidak memakai invoice.');
   var baru = false;
   var r = denganKunci(function () {
     var row = ambilJadwal_(jenis, p.id);
@@ -60,32 +61,33 @@ function aksiInvoiceBuat(user, p) {
   return hasilTagihan_(user, r);
 }
 
-/** Catat uang masuk dan buat nomor kwitansinya. p = { jenis, id, data }. */
+/** Catat uang masuk dan buat nomor kwitansinya. Untuk artis: catat uang keluar, tanpa kwitansi. p = { jenis, id, data }. */
 function aksiBayarSimpan(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
   var d = p.data && typeof p.data === 'object' ? p.data : {};
-  var untuk = String(d.untuk || ''), kop = String(d.kop || '');
+  var untuk = String(d.untuk || ''), biaya = !!JENIS[jenis].biaya, kop = biaya ? 'pp' : String(d.kop || '');
   if (UNTUK_BAYAR.indexOf(untuk) < 0) throw new AppError('Pilih pembayaran ini untuk apa.');
   if (KOP.indexOf(kop) < 0) throw new AppError('Pilih bentuk kwitansi.');
   var b = {
     id: idBaru('B'), jenis: jenis, tanggal: tanggal_(d.tanggal, 'Tanggal bayar', true),
     jumlah: angka_(d.jumlah, 'Jumlah uang', 1, 100000000000), untuk: untuk, kop: kop,
-    terima_dari: teks_(d.terima_dari, 'Diterima dari', 80, true), alamat: teks_(d.alamat, 'Alamat', 150, false),
+    terima_dari: teks_(d.terima_dari, 'Diterima dari', 80, !biaya), alamat: teks_(d.alamat, 'Alamat', 150, false),
     keterangan: teks_(d.keterangan, 'Keterangan', 120, false), dibuat_oleh: user.username, dibuat: sekarang_()
   };
   if (!d.jumlah) throw new AppError('Jumlah uang wajib diisi.');
   var r = denganKunci(function () {
     var row = ambilJadwal_(jenis, p.id);
-    if (!row.harga) throw new AppError('Harga belum diisi. Ubah jadwal ini dan isi harganya dulu.');
+    if (!row.harga) throw new AppError(biaya ? 'Bayaran artis belum diisi. Ubah jadwal ini dan isi dulu.' : 'Harga belum diisi. Ubah jadwal ini dan isi harganya dulu.');
     var sisa = row.harga - (petaBayar_()[row.id] || 0);
-    if (b.jumlah > sisa) throw new AppError(sisa > 0 ? 'Jumlah uang lebih besar dari sisa tagihan.' : 'Tagihan ini sudah lunas.');
+    if (b.jumlah > sisa) throw new AppError(sisa > 0 ? 'Jumlah uang lebih besar dari sisanya.' : 'Ini sudah lunas.');
     b.jadwal_id = row.id;
-    b.kwitansi_no = nomorBerikut_('kwitansi');
+    b.kwitansi_no = biaya ? '' : nomorBerikut_('kwitansi');
+    if (biaya) b.terima_dari = '';
     tambahBaris('pembayaran', b);
     return row;
   });
-  catatLog(user.username, 'catat_pembayaran', 'pembayaran', b.id, 'Kwitansi ' + b.kwitansi_no + ': ' + r.judul);
+  catatLog(user.username, 'catat_pembayaran', 'pembayaran', b.id, (biaya ? 'Bayaran artis ' + r.detail : 'Kwitansi ' + b.kwitansi_no) + ': ' + r.judul);
   var hasil = hasilTagihan_(user, r);
   hasil.baru = b.id;
   return hasil;
@@ -99,7 +101,7 @@ function aksiBayarHapus(user, p) {
     hapusBaris('pembayaran', x._baris);
     return x;
   });
-  catatLog(user.username, 'hapus_pembayaran', 'pembayaran', b.id, 'Hapus kwitansi ' + b.kwitansi_no + ' (' + b.jumlah + ')');
+  catatLog(user.username, 'hapus_pembayaran', 'pembayaran', b.id, 'Hapus ' + (b.kwitansi_no ? 'kwitansi ' + b.kwitansi_no : 'catatan bayaran artis') + ' (' + b.jumlah + ')');
   return hasilTagihan_(user, ambilJadwal_(b.jenis, b.jadwal_id));
 }
 
