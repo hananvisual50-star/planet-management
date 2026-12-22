@@ -29,7 +29,9 @@ function aksiPeriksaSistem(user) {
         var tgl = hariIni_();
         d.orkes = aksiJadwalSimpan(user, { jenis: 'orkes', paksa: true, data: { judul: '=UJI+1', tanggal_mulai: tgl, waktu: 'MALAM', jam_mulai: '19:00', jam_selesai: '23:00', lokasi: '08/09', klien: 'Uji', hp: '0857 1234 5678', harga: 1000000 } }).id;
         var e = jadwal('orkes', d.orkes).event;
-        harus(e.judul === '=UJI+1' && e.lokasi === '08/09' && e.tanggal_mulai === tgl && e.jam_mulai === '19:00' && e.hp === '6285712345678' && e.harga === 1000000, 'Isi jadwal berubah setelah disimpan.');
+        var benar = { judul: '=UJI+1', lokasi: '08/09', tanggal_mulai: tgl, jam_mulai: '19:00', hp: '6285712345678', harga: 1000000 };
+        var beda = Object.keys(benar).filter(function (k) { return e[k] !== benar[k]; });
+        harus(!beda.length, 'Berubah setelah disimpan: ' + beda.map(function (k) { return k + ' menjadi "' + e[k] + '"'; }).join(', '));
       });
       langkah('Pembagian tugas dan jadwal videotron', function () {
         aksiPembagianSimpan(user, { id: d.orkes, paksa: true, data: { pemain: 'Uji', led: 'Uji' } });

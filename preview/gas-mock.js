@@ -70,6 +70,7 @@ class Range {
   setFontWeight() { return this; }
   setBackground() { return this; }
   setNumberFormat() { return this; }
+  setNumberFormats() { return this; }
 }
 
 class Sheet {
@@ -78,7 +79,11 @@ class Sheet {
   getMaxRows() { return 1000; }
   getMaxColumns() { return 26; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
-  appendRow(arr) { this.data.length = this.getLastRow(); this.data.push(arr.slice()); }
+  // Seperti Google: teks diperlakukan seperti ketikan, jadi "=..." menjadi rumus dan "08/09" menjadi tanggal
+  appendRow(arr) {
+    this.data.length = this.getLastRow();
+    this.data.push(arr.map((v) => typeof v !== 'string' ? v : v[0] === '=' ? '#NAME?' : /^\d\d\/\d\d$/.test(v) ? new Date(new Date().getFullYear(), v.slice(3) - 1, +v.slice(0, 2)) : v));
+  }
   deleteRow(r) { this.data.splice(r - 1, 1); }
   deleteRows(r, n) { this.data.splice(r - 1, n); }
   setFrozenRows() {}
