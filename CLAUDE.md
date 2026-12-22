@@ -12,6 +12,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
 - `Uji.gs` "Periksa sistem": uji semua alur di Google asli memakai Spreadsheet sementara (`_ssCache` dialihkan lalu dikembalikan). Tambahkan langkah di sini kalau menambah fitur
 - `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
+- `Untung.gs` biaya per acara (tab `biaya`, diketik bebas) dan untung bersih (Keuangan, hanya admin)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` salinan harian (menyala sendiri saat versi skema naik), periksa & pulihkan salinan (`SPREADSHEET_ID` diarahkan ke Spreadsheet baru, yang lama tidak ditimpa), `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
@@ -52,6 +53,8 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Jadwal yang punya pembayaran tidak bisa dihapus.
 - Rekap bulanan: uang masuk menurut tanggal bayar; acara, harga, dan sisa menurut tanggal acara. Acara batal tidak ditagih.
 - Harga di jadwal Artis & MC adalah uang KELUAR (bayaran ke artis, `JENIS.talent.biaya`): tidak ditagih, tidak dihitung uang masuk, tanpa invoice/kwitansi.
+- Untung bersih acara = harga - bayaran artis - gaji VJ - biaya lain, menurut bulan acara. Orkes dihitung bersama artis dan videotron yang menempel; harga videotron sudah termasuk di harga orkes (harga jadwal vl yang menempel selalu 0). Acara tanpa harga tidak ikut dijumlah. Acara batal: hanya uang yang benar-benar masuk/keluar.
+- Jadwal yang punya catatan biaya tidak bisa dihapus.
 - Gaji VJ: satu VJ per acara videotron, besarnya bisa beda tiap acara, dibayar per acara atau sekaligus sebulan. Sengaja terpisah dari menu Keuangan dan tidak dikirim bersama data jadwal.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.

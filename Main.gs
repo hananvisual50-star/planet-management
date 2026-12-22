@@ -63,6 +63,10 @@ function rute_() {
   gajiPilih:      { fn: aksiGajiPilih, roles: ADMIN },
   vjSimpan:       { fn: aksiVjSimpan, roles: ADMIN },
 
+  untungList:     { fn: aksiUntungList, roles: ADMIN },
+  biayaTambah:    { fn: aksiBiayaTambah, roles: ADMIN },
+  biayaHapus:     { fn: aksiBiayaHapus, roles: ADMIN },
+
   userList:       { fn: aksiUserList, roles: ADMIN },
   userSimpan:     { fn: aksiUserSimpan, roles: ADMIN },
   userReset:      { fn: aksiUserReset, roles: ADMIN },

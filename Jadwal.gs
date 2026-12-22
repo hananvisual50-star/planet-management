@@ -351,6 +351,7 @@ function cekBolehHapus_(r) {
   if (petaBayar_()[r.id]) {
     throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan pembayaran. Hapus dulu pembayarannya, atau ubah statusnya menjadi batal.');
   }
+  if (cariId('biaya', 'jadwal_id', r.id)) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan biaya. Hubungi admin untuk menghapus biayanya dulu, atau ubah statusnya menjadi batal.');
   var g = cariId('gaji_vj', 'jadwal_id', r.id);
   if (g && g.dibayar_tgl) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan gaji VJ yang dibayar. Hubungi admin, atau ubah statusnya menjadi batal.');
 }
@@ -453,7 +454,11 @@ function aksiJadwalSimpan(user, p) {
     var bersih = bersihkanJadwal_(jenis, data);
     if (jenis === 'orkes' && lama) bersih.teknis = parseJson_(lama.teknis, {});
     if (jenis === 'orkes') bersih.teknis.pemain = String(bersih.teknis.pemain || '');
-    if (orkes && jenis === 'vl') bersih.judul = judulVl_(orkes, bersih.teknis);
+    if (orkes && jenis === 'vl') {
+      bersih.judul = judulVl_(orkes, bersih.teknis);
+      // Harga videotron sudah termasuk di harga orkes. Harga lama hanya dipertahankan kalau sudah ada pembayarannya.
+      bersih.harga = petaBayar_()[lama.id] ? lama.harga : 0;
+    }
     if (lama && bersih.harga < (petaBayar_()[lama.id] || 0)) throw new AppError('Harga tidak boleh lebih kecil dari uang yang sudah dibayar.');
 
     var pindah = !lama || ['tanggal_mulai', 'tanggal_selesai', 'waktu', 'jam_mulai', 'jam_selesai'].some(function (k) { return lama[k] !== bersih[k]; });
