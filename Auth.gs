@@ -165,6 +165,71 @@ function aksiGantiPassword(user, p) {
   return { token: tokenBaru };
 }
 
+// --- Lupa kata sandi admin -------------------------------------------------
+// Bukti kepemilikan = bisa membuka Google Drive pemilik web. Kodenya hanya ditulis di sana,
+// tidak pernah dikirim ke layar. Yang disimpan di Script Properties hanya hash-nya.
+
+function bacaKodeLupa_() {
+  var k = JSON.parse(PropertiesService.getScriptProperties().getProperty('KODE_LUPA') || 'null');
+  return k && k.exp > Date.now() ? k : null;
+}
+
+function simpanKodeLupa_(k) {
+  PropertiesService.getScriptProperties().setProperty('KODE_LUPA', k ? JSON.stringify(k) : '');
+}
+
+function buangFileKode_(id) {
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { console.warn('File kode tidak bisa dibuang: ' + e); }
+}
+
+/** Publik. Selama kode lama masih berlaku tidak dibuat file baru, jadi tombol ini tidak bisa dipakai membanjiri Drive. */
+function aksiLupaMinta() {
+  var NAMA = 'Kode ganti kata sandi Planet Production.txt';
+  var baru = denganKunci(function () {
+    if (bacaKodeLupa_()) return false;
+    var lama = JSON.parse(PropertiesService.getScriptProperties().getProperty('KODE_LUPA') || 'null');
+    if (lama) buangFileKode_(lama.file);
+    var kode = passwordAcak_(), salt = buatSalt_();
+    // Dibuat di Drive utama (bukan folder foto/salinan data yang mungkin dibagikan ke orang lain)
+    var f = DriveApp.createFile(Utilities.newBlob('KODE: ' + kode + '\n\nMasukkan kode ini di halaman "Lupa kata sandi". Berlaku 30 menit.\nJangan berikan kode ini ke siapa pun. Kalau Anda tidak memintanya, abaikan saja.', 'text/plain', NAMA));
+    simpanKodeLupa_({ hash: hashPassword_(kode, salt), salt: salt, exp: Date.now() + 30 * 60000, salah: 0, file: f.getId() });
+    return true;
+  });
+  if (baru) catatLog('sistem', 'lupa_sandi', 'users', '', 'Kode lupa kata sandi dibuat');
+  return { file: NAMA };
+}
+
+/** Publik. Ganti kata sandi akun admin memakai kode dari Drive, lalu langsung masuk. */
+function aksiLupaGanti(_, p) {
+  var kode = String(p.kode || '').trim(), uname = String(p.username || '').trim().toLowerCase(), pw = String(p.baru || '');
+  if (!kode || kode.length > 40 || !uname || uname.length > 40) throw new AppError('Kode dan nama akun wajib diisi.');
+  validasiPasswordBaru_(pw, uname);
+  var hasil = denganKunci(function () {
+    var k = bacaKodeLupa_();
+    if (!k) throw new AppError('Kode sudah tidak berlaku. Minta kode baru.');
+    if (!samaAman_(hashPassword_(kode, k.salt), k.hash)) {
+      k.salah++;
+      if (k.salah >= 10) k.exp = 0; // terlalu banyak salah: kode hangus
+      simpanKodeLupa_(k);
+      throw new AppError('Kode salah. Periksa lagi huruf besar dan kecilnya.');
+    }
+    var u = cariId('users', 'username', uname);
+    if (!u || u.role !== 'admin' || u.aktif !== 1) throw new AppError('Nama akun admin ini tidak ada. Akun lain bisa minta kata sandi baru ke admin.');
+    u.salt = buatSalt_();
+    u.hash = hashPassword_(pw, u.salt);
+    u.wajib_ganti = 0;
+    u.cabut_ms = Date.now() - 1;
+    ubahBaris('users', u._baris, u);
+    hapusSesiUser_(u.id);
+    simpanKodeLupa_(null);
+    buangFileKode_(k.file);
+    return { token: buatSesi_(u.id), id: u.id };
+  });
+  CacheService.getScriptCache().remove('gagal_' + uname);
+  catatLog(uname, 'ganti_password', 'users', hasil.id, 'Kata sandi diganti lewat lupa kata sandi');
+  return { token: hasil.token };
+}
+
 // --- Kelola akun (admin) ---------------------------------------------------
 
 function aksiUserList() {

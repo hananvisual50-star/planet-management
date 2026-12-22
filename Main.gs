@@ -25,6 +25,8 @@ function rute_() {
   var ADMIN = ['admin'], EDITOR = ['admin', 'editor_orkes', 'editor_vl'];
   return {
   login:          { publik: true, fn: aksiLogin },
+  lupaMinta:      { publik: true, fn: aksiLupaMinta },
+  lupaGanti:      { publik: true, fn: aksiLupaGanti },
   logout:         { fn: aksiLogout, bolehWajib: true },
   me:             { fn: aksiMe, bolehWajib: true },
   gantiPassword:  { fn: aksiGantiPassword, bolehWajib: true },

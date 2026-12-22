@@ -146,6 +146,7 @@ function getFolder(id) {
 }
 const DriveApp = {
   getFolderById: getFolder,
+  createFile(blob) { console.log('[Drive utama] ' + blob.getName() + ': ' + Buffer.from(blob.getBytes()).toString('utf8').split('\n')[0]); return getFolder('ROOT').createFile(blob); },
   createFolder: () => getFolder('FOLDER-' + (++seq)),
   getFileById(id) { return files.has(id) ? bungkus(files.get(id)) : bungkus({ id, blob: newBlob('', 'text/plain', id), trashed: false, created: new Date() }); }
 };
