@@ -81,15 +81,14 @@ function aksiGajiPilih(user, p) {
   return { ok: true };
 }
 
-/** p = { bulan: 'YYYY-MM' }. Acara videotron bulan itu dan gajinya, serta bulan lain yang gajinya belum dibayar. */
+/** p = { bulan: periode }. Acara videotron di periode itu dan gajinya, serta bulan lain yang gajinya belum dibayar. */
 function aksiGajiList(user, p) {
-  var bulan = String(p.bulan || '');
-  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(bulan)) throw new AppError('Bulan tidak valid.');
+  var bulan = cekPeriode_(p.bulan);
   var gaji = petaGaji_(), acara = [], lain = {};
   bacaTabel(JENIS.vl.sheet).forEach(function (r) {
     var g = gaji[r.id], bln = r.tanggal_mulai.slice(0, 7);
     if (r.status === 'batal' ? !(g && g.dibayar_tgl) : !g && !pakaiVj_(r)) return;
-    if (bln === bulan) {
+    if (diPeriode_(bln, bulan)) {
       acara.push({
         id: r.id, judul: r.judul, tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai, waktu: r.waktu,
         jam_mulai: r.jam_mulai, jam_selesai: r.jam_selesai, lokasi: r.lokasi, status: r.status,

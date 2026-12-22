@@ -198,15 +198,10 @@ function ambilJadwal_(jenis, id) {
 
 /** Acara yang beririsan dengan bulan "YYYY-MM". */
 function aksiKalender(user, p) {
-  var m = /^(\d{4})-(\d{2})$/.exec(String(p.bulan || ''));
-  if (!m || +m[2] < 1 || +m[2] > 12) throw new AppError('Bulan tidak valid.');
-  var awal = m[1] + '-' + m[2] + '-01';
-  var akhir = m[1] + '-' + m[2] + '-' + ('0' + new Date(+m[1], +m[2], 0).getDate()).slice(-2);
+  var bulan = cekPeriode_(p.bulan);
   var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
   var semua = semuaJadwal_();
-  var hasil = semua.filter(function (r) {
-    return r.tanggal_mulai <= akhir && r.tanggal_selesai >= awal;
-  }).map(function (r) { return keEvent_(r, user, am, bm); });
+  var hasil = semua.filter(function (r) { return lewatPeriode_(r, bulan); }).map(function (r) { return keEvent_(r, user, am, bm); });
   hasil.sort(urutWaktu_);
   return { events: hasil, ringkas: ringkasan_(user, semua, am, bm) };
 }
@@ -221,11 +216,11 @@ function aksiJadwalList(user, p) {
   var jenis = p.jenis ? cekJenis_(p.jenis) : '';
   var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
   var hasil = semuaJadwal_().filter(function (r) {
-    return (!jenis || r._jenis === jenis) && (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini);
+    return (!jenis || r._jenis === jenis) && (p.semua === true || (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini));
   });
   hasil.sort(urutWaktu_);
-  if (p.lewat === true) hasil.reverse();
-  return { events: hasil.slice(0, 400).map(function (r) { return keEvent_(r, user, am, bm); }), total: hasil.length };
+  if (p.lewat === true && p.semua !== true) hasil.reverse();
+  return { events: (p.semua === true ? hasil.slice(-400) : hasil.slice(0, 400)).map(function (r) { return keEvent_(r, user, am, bm); }), total: hasil.length };
 }
 
 /** Isian yang pernah dipakai, untuk pilihan otomatis di form. */
