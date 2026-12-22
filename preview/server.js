@@ -91,9 +91,22 @@ function halaman() {
   const baca = (n) => fs.readFileSync(path.join(ROOT, n), 'utf8');
   return baca('index.html')
     .replace(/<\?!=\s*include\('(\w+)'\);?\s*\?>/g, (_, n) => baca(n + '.html'))
+    .replace("var PWA = 'https://hananvisual50-star.github.io'", `var PWA = 'http://127.0.0.1:${PORT + 1}'`)
     .replace('<head>', '<head>' + SHIM)
     .replace('<title>', '<title>[PREVIEW] ');
 }
+
+// PWA lokal di PORT + 1: membungkus preview, seperti GitHub Pages membungkus web asli
+const JENIS_FILE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+http.createServer((req, res) => {
+  const nama = path.basename(req.url.split('?')[0]) || 'index.html', file = path.join(ROOT, 'pwa', nama);
+  if (!JENIS_FILE[path.extname(nama)] || !fs.existsSync(file)) { res.writeHead(404); return res.end('Tidak ada'); }
+  let isi = fs.readFileSync(file);
+  if (nama === 'app.js') isi = isi.toString().replace('__ALAMAT_WEB__', `http://127.0.0.1:${PORT}/`).replace(/var ASAL = .*/, `var ASAL = /^http:\\/\\/127\\.0\\.0\\.1:${PORT}$/;`);
+  if (nama === 'index.html') isi = isi.toString().replace('frame-src ', `frame-src http://127.0.0.1:${PORT} `);
+  res.writeHead(200, { 'Content-Type': JENIS_FILE[path.extname(nama)], 'Cache-Control': 'no-store' });
+  res.end(isi);
+}).listen(PORT + 1, '127.0.0.1');
 
 http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api') {
@@ -121,5 +134,6 @@ http.createServer((req, res) => {
 }).listen(PORT, '127.0.0.1', () => {
   muatUlangBilaPerlu();
   console.log('\nPREVIEW siap: http://127.0.0.1:' + PORT);
+  console.log('PWA lokal   : http://127.0.0.1:' + (PORT + 1));
   console.log('Login tes (password semua: ' + PW_TES + '): admin | orkes | vl | crew\n');
 });

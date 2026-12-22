@@ -1,6 +1,7 @@
 .github/**
 scripts/**
 preview/**
+pwa/**
 aset/**
 **/*.md
 .clasp*.json*

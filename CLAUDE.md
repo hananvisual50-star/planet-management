@@ -13,6 +13,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
 - `logo.html` logo utama + vendor (base64 WebP, `window.LOGO`). Gambar sumber di `aset/logo/`. Logo vendor wajib di latar gelap (sebagian berwarna putih).
+- `pwa/` pembungkus PWA (Android & iPhone) di GitHub Pages; memuat web Apps Script dalam iframe dan bertukar pesan `postMessage` dengan `js.html` (tanda masuk, simpan file). Alamat web diisi workflow `pwa.yml` dari variabel `DEPLOYMENT_ID`, jangan ditulis di repo. Asal yang boleh memuat web diatur `bolehDimuat()` di `js.html`.
 - `preview/` server preview lokal (BUKAN bagian aplikasi; tidak ikut di-push ke Apps Script)
 
 ## Cara menjalankan preview (tanpa deploy)

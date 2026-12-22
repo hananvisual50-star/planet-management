@@ -223,6 +223,13 @@ function pdf(c) {
   return new Blob([arr], { type: 'application/pdf' });
 }
 
-return { kwitansi: kwitansi, invoice: invoice, pdf: pdf, terbilang: terbilang };
+/** Canvas -> gambar JPG (langsung jadi, supaya tombol "Bagikan" di HP tetap diizinkan). */
+function jpg(c) {
+  var b = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), arr = new Uint8Array(b.length);
+  for (var i = 0; i < b.length; i++) arr[i] = b.charCodeAt(i);
+  return new Blob([arr], { type: 'image/jpeg' });
+}
+
+return { kwitansi: kwitansi, invoice: invoice, pdf: pdf, jpg: jpg, terbilang: terbilang };
 })();
 </script>

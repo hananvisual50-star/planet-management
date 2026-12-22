@@ -16,7 +16,7 @@ branch kamu  ->  Pull Request  ->  (cek sintaks otomatis)  ->  merge ke main  ->
    2. `npx @google/clasp login` (akun pemilik project), lalu buka isi file `C:\Users\<nama>\.clasprc.json`.
    3. GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**.
       Nama: `CLASPRC_JSON`, isi: seluruh isi file tadi.
-   4. (Opsional, agar URL web app ikut terbarui) tab **Variables** -> `DEPLOYMENT_ID` = ID deployment
+   4. (Agar web dan PWA ikut terbarui otomatis; PWA juga butuh Settings -> Pages -> Source: GitHub Actions) tab **Variables** -> `DEPLOYMENT_ID` = ID deployment
       (Apps Script -> Deploy -> Kelola deployment -> ID deployment).
 4. Proteksi `main`: **Settings -> Branches -> Add rule** untuk `main`: wajib Pull Request, wajib status "Cek kode" lolos.
 
