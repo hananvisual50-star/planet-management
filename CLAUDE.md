@@ -9,6 +9,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Auth.gs` hash password, login/sesi, kelola akun, `buatAdminPertama`
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
+- `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
@@ -27,7 +28,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 ## Aturan keras (jangan dilanggar)
 1. **Rahasia tidak boleh masuk repo** (repo PUBLIK): `SPREADSHEET_ID`, `NOTA_FOLDER_ID`, `BACKUP_FOLDER_ID`, `PEPPER`, URL web app, password, `.clasprc.json`. Semua lewat Script Properties.
 2. **Satu pintu `api()`**: aksi baru wajib didaftarkan di `rute_()` (`Main.gs`) dengan `roles` yang benar. Cek sesi + peran + **validasi input di server** (`teks_`, `tanggal_`, `jam_`, `angka_`, dst.). Jangan percaya frontend.
-3. **Jangan kirim `hash`/`salt` ke frontend.** Crew tidak boleh melihat `harga`.
+3. **Jangan kirim `hash`/`salt` ke frontend.** Crew tidak boleh melihat `harga` dan `hp` (nomor WhatsApp pemesan).
 4. **Frontend anti-XSS**: sisipkan teks dari server hanya lewat `textContent`/helper `h()`, jangan `innerHTML` dengan data. Di server (nota HTML) selalu `esc_()`.
 5. **Penulisan Sheets di dalam `denganKunci()`**, jangan disarangkan (kunci tidak reentrant).
 6. **Urutan muat file `.gs` tidak dijamin**: jangan memakai fungsi dari file lain di kode tingkat-atas (top-level); pakai di dalam fungsi.
@@ -47,6 +48,8 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Jadwal Videotron & Lighting dan Artis bisa menempel ke orkes (`sumber` = id orkes): tanggal, waktu, alamat selalu ikut orkesnya. Isi LED/lighting di Pembagian -> jadwal vl dibuat otomatis.
 - Bentrok hanya pemberitahuan, jadwal tetap boleh disimpan.
 - Jadwal yang punya pembayaran tidak bisa dihapus.
+- Rekap bulanan: uang masuk menurut tanggal bayar; acara, harga, dan sisa menurut tanggal acara. Acara batal tidak ditagih.
+- Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
 - Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").
 

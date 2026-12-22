@@ -72,6 +72,17 @@ function link_(nilai) {
   return s;
 }
 
+/** Nomor WhatsApp disimpan berawalan kode negara (0857... -> 62857...) supaya bisa langsung dipakai wa.me. */
+function hp_(nilai) {
+  var s = teks_(nilai, 'Nomor WhatsApp', 30, false);
+  if (!s) return '';
+  var luar = s.charAt(0) === '+', n = s.replace(/[\s().+-]/g, '');
+  if (!luar) n = n.replace(/^0/, '62').replace(/^8/, '628');
+  n = n.replace(/^620/, '62');
+  if (!/^[1-9]\d{8,14}$/.test(n)) throw new AppError('Nomor WhatsApp tidak valid. Contoh: 0857 1234 5678.');
+  return n;
+}
+
 function bersihkanKebutuhan_(t) {
   t = t && typeof t === 'object' ? t : {};
   var o = {};
@@ -127,6 +138,7 @@ function bersihkanJadwal_(jenis, d) {
     teknis: jenis === 'vl' ? bersihkanKebutuhan_(d.teknis) : {},
     peran: peran,
     klien: teks_(d.klien, 'Nama pemesan', 80, false),
+    hp: hp_(d.hp),
     lokasi: teks_(d.lokasi, 'Lokasi', 150, false),
     jam_mulai: jam_(d.jam_mulai, 'Jam mulai'),
     jam_selesai: jam_(d.jam_selesai, 'Jam selesai'),
@@ -155,7 +167,7 @@ function petaAlat_() {
   return p;
 }
 
-/** Bentuk objek acara yang dikirim ke frontend. Crew tidak melihat harga. */
+/** Bentuk objek acara yang dikirim ke frontend. Crew tidak melihat harga dan nomor WhatsApp pemesan. */
 function keEvent_(r, user, alatMap, bayarMap) {
   var alat = parseJson_(r.alat, []).map(function (x) {
     return { id: x.id, qty: x.qty, nama: alatMap[x.id] ? alatMap[x.id].nama : '(alat dihapus)' };
@@ -168,6 +180,7 @@ function keEvent_(r, user, alatMap, bayarMap) {
     waktu: r.waktu, link_peta: r.link_peta, teknis: parseJson_(r.teknis, {}), sumber: r.sumber, peran: r.peran
   };
   if (user.role !== 'crew') {
+    ev.hp = r.hp;
     ev.harga = r.harga;
     ev.nota_no = r.nota_no;
     ev.dibayar = (bayarMap || petaBayar_())[r.id] || 0;
@@ -190,11 +203,12 @@ function aksiKalender(user, p) {
   var awal = m[1] + '-' + m[2] + '-01';
   var akhir = m[1] + '-' + m[2] + '-' + ('0' + new Date(+m[1], +m[2], 0).getDate()).slice(-2);
   var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
-  var hasil = semuaJadwal_().filter(function (r) {
+  var semua = semuaJadwal_();
+  var hasil = semua.filter(function (r) {
     return r.tanggal_mulai <= akhir && r.tanggal_selesai >= awal;
   }).map(function (r) { return keEvent_(r, user, am, bm); });
   hasil.sort(urutWaktu_);
-  return { events: hasil };
+  return { events: hasil, ringkas: ringkasan_(user, semua, am, bm) };
 }
 
 function urutWaktu_(a, b) {
@@ -216,15 +230,17 @@ function aksiJadwalList(user, p) {
 
 /** Isian yang pernah dipakai, untuk pilihan otomatis di form. */
 function aksiSaran() {
-  var s = { artis: {}, klien: {}, lokasi: {} };
+  var s = { artis: {}, klien: {}, lokasi: {} }, hp = {};
   TUGAS.forEach(function (k) { s[k] = {}; });
   semuaJadwal_().forEach(function (r) {
     if (r.klien) s.klien[r.klien] = 1;
+    if (r.klien && r.hp) hp[r.klien] = r.hp;
     if (r.lokasi) s.lokasi[r.lokasi] = 1;
     if (r._jenis === 'talent' && r.detail) s.artis[r.detail] = 1;
     if (r._jenis === 'orkes') { var t = parseJson_(r.teknis, {}); TUGAS.forEach(function (k) { if (terisi_(t[k])) s[k][t[k]] = 1; }); }
   });
   Object.keys(s).forEach(function (k) { s[k] = Object.keys(s[k]).sort().slice(0, 200); });
+  s.hp = hp; // nama pemesan -> nomor WhatsApp terakhir
   return s;
 }
 
@@ -388,7 +404,7 @@ function aksiPembagianSimpan(user, p) {
     } else {
       var r = anak[0] || {
         id: idBaru(JENIS.vl.prefix), klien: '', crew: '', alat: '[]', harga: 0, catatan: '', nota_no: '', nota_foto: '[]',
-        status: o.status, dibuat_oleh: user.username, dibuat: sekarang_(), teknis: '{}', sumber: o.id, peran: ''
+        status: o.status, dibuat_oleh: user.username, dibuat: sekarang_(), teknis: '{}', sumber: o.id, peran: '', hp: ''
       };
       var t = bersihkanKebutuhan_(parseJson_(r.teknis, {}));
       t.videotron = adaLed; t.lighting = adaLampu;
@@ -431,6 +447,7 @@ function aksiJadwalSimpan(user, p) {
     if (orkes) { ikutOrkes_(data, orkes); data.judul = jenis === 'talent' ? orkes.judul : lama.judul; }
     if (jenis === 'talent' && !orkes && !String(data.judul || '').trim()) data.judul = ('Kunci tanggal: ' + String(data.detail || '')).slice(0, 120);
 
+    if (lama && data.hp === undefined) data.hp = lama.hp;
     var bersih = bersihkanJadwal_(jenis, data);
     if (jenis === 'orkes' && lama) bersih.teknis = parseJson_(lama.teknis, {});
     if (jenis === 'orkes') bersih.teknis.pemain = String(bersih.teknis.pemain || '');
@@ -455,7 +472,7 @@ function aksiJadwalSimpan(user, p) {
       status: bersih.status,
       dibuat_oleh: lama ? lama.dibuat_oleh : user.username,
       dibuat: lama ? lama.dibuat : sekarang_(), diubah: sekarang_(),
-      waktu: bersih.waktu, link_peta: bersih.link_peta, teknis: JSON.stringify(bersih.teknis), sumber: sumber, peran: bersih.peran
+      waktu: bersih.waktu, link_peta: bersih.link_peta, teknis: JSON.stringify(bersih.teknis), sumber: sumber, peran: bersih.peran, hp: bersih.hp
     };
     if (lama) ubahBaris(JENIS[jenis].sheet, lama._baris, baris); else tambahBaris(JENIS[jenis].sheet, baris);
     if (jenis === 'orkes' && lama) samakanAnak_(baris, lama.status !== baris.status);

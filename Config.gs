@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 2,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 3,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
@@ -59,7 +59,9 @@ var KOLOM_JADWAL = [
   'jam_mulai', 'jam_selesai', 'detail', 'crew', 'alat', 'harga', 'catatan',
   'nota_no', 'nota_foto', 'status', 'dibuat_oleh', 'dibuat', 'diubah',
   // skema 2: teknis = JSON pembagian/kebutuhan, sumber = id jadwal orkes yang diikuti, peran = Artis/MC
-  'waktu', 'link_peta', 'teknis', 'sumber', 'peran'
+  'waktu', 'link_peta', 'teknis', 'sumber', 'peran',
+  // skema 3: nomor WhatsApp pemesan (62...)
+  'hp'
 ];
 
 /** Skema semua tab: urutan kolom = urutan di sheet (baris 1 = header). */
