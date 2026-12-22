@@ -12,7 +12,7 @@ function bisaAlat_(user) {
   return user.role === 'admin' || user.role === 'editor_vl';
 }
 function wajibEdit_(user, jenis) {
-  if (!bisaEdit_(user, jenis)) throw new AppError('Anda tidak punya izin untuk jenis jadwal ini.');
+  if (!bisaEdit_(user, jenis)) throw new AppError('Akun Anda tidak boleh mengubah jenis jadwal ini.');
 }
 function cekJenis_(jenis) {
   if (typeof jenis !== 'string' || !JENIS.hasOwnProperty(jenis)) throw new AppError('Jenis jadwal tidak valid.');
@@ -65,6 +65,21 @@ function crewArr_(csv) {
   return String(csv || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
 }
 
+/** Link lokasi: hanya http/https supaya aman dijadikan tautan. */
+function link_(nilai) {
+  var s = teks_(nilai, 'Link lokasi', 500, false);
+  if (s && !/^https?:\/\/[^\s"'<>]+$/i.test(s)) throw new AppError('Link lokasi harus diawali https:// (salin dari Google Maps).');
+  return s;
+}
+
+function bersihkanKebutuhan_(t) {
+  t = t && typeof t === 'object' ? t : {};
+  var o = {};
+  KEBUTUHAN.ya.forEach(function (k) { o[k] = t[k] === true; });
+  KEBUTUHAN.teks.forEach(function (k) { o[k] = teks_(t[k], 'Isian kebutuhan', 100, false); });
+  return o;
+}
+
 /** Bersihkan & validasi data jadwal dari frontend. */
 function bersihkanJadwal_(jenis, d) {
   if (!d || typeof d !== 'object') throw new AppError('Data tidak valid.');
@@ -76,10 +91,10 @@ function bersihkanJadwal_(jenis, d) {
   var crew = Array.isArray(d.crew) ? d.crew : crewArr_(d.crew);
   var seen = {}, crewOk = [];
   crew.forEach(function (c) {
-    var n = teks_(c, 'Nama crew', 40, false).replace(/,/g, ' ');
+    var n = teks_(c, 'Nama kru', 40, false).replace(/,/g, ' ');
     if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; crewOk.push(n); }
   });
-  if (crewOk.length > 20) throw new AppError('Crew maksimal 20 orang.');
+  if (crewOk.length > 20) throw new AppError('Kru maksimal 20 orang.');
 
   var alatOk = [];
   if (meta.pakai_alat && Array.isArray(d.alat)) {
@@ -98,12 +113,20 @@ function bersihkanJadwal_(jenis, d) {
 
   var status = String(d.status || 'pasti');
   if (JADWAL_STATUS.indexOf(status) < 0) throw new AppError('Status tidak valid.');
+  var waktu = String(d.waktu || '');
+  if (waktu && !WAKTU.hasOwnProperty(waktu)) throw new AppError('Waktu acara tidak valid.');
+  var peran = jenis === 'talent' ? String(d.peran || 'Artis') : '';
+  if (peran && PERAN_ARTIS.indexOf(peran) < 0) throw new AppError('Pilih Artis atau MC.');
 
   return {
     tanggal_mulai: mulai,
     tanggal_selesai: selesai,
-    judul: teks_(d.judul, 'Judul acara', 120, true),
-    klien: teks_(d.klien, 'Nama klien', 80, false),
+    judul: teks_(d.judul, 'Nama acara', 120, true),
+    waktu: waktu,
+    link_peta: link_(d.link_peta),
+    teknis: jenis === 'vl' ? bersihkanKebutuhan_(d.teknis) : {},
+    peran: peran,
+    klien: teks_(d.klien, 'Nama pemesan', 80, false),
     lokasi: teks_(d.lokasi, 'Lokasi', 150, false),
     jam_mulai: jam_(d.jam_mulai, 'Jam mulai'),
     jam_selesai: jam_(d.jam_selesai, 'Jam selesai'),
@@ -133,7 +156,7 @@ function petaAlat_() {
 }
 
 /** Bentuk objek acara yang dikirim ke frontend. Crew tidak melihat harga. */
-function keEvent_(r, user, alatMap) {
+function keEvent_(r, user, alatMap, bayarMap) {
   var alat = parseJson_(r.alat, []).map(function (x) {
     return { id: x.id, qty: x.qty, nama: alatMap[x.id] ? alatMap[x.id].nama : '(alat dihapus)' };
   });
@@ -141,9 +164,14 @@ function keEvent_(r, user, alatMap) {
     id: r.id, jenis: r._jenis, tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
     judul: r.judul, klien: r.klien, lokasi: r.lokasi, jam_mulai: r.jam_mulai, jam_selesai: r.jam_selesai,
     detail: r.detail, crew: crewArr_(r.crew), alat: alat, catatan: r.catatan, status: r.status,
-    nota_no: r.nota_no, fotoCount: parseJson_(r.nota_foto, []).length, dibuat_oleh: r.dibuat_oleh
+    fotoCount: parseJson_(r.nota_foto, []).length, dibuat_oleh: r.dibuat_oleh,
+    waktu: r.waktu, link_peta: r.link_peta, teknis: parseJson_(r.teknis, {}), sumber: r.sumber, peran: r.peran
   };
-  if (user.role !== 'crew') ev.harga = r.harga;
+  if (user.role !== 'crew') {
+    ev.harga = r.harga;
+    ev.nota_no = r.nota_no;
+    ev.dibayar = (bayarMap || petaBayar_())[r.id] || 0;
+  }
   return ev;
 }
 
@@ -161,25 +189,61 @@ function aksiKalender(user, p) {
   if (!m || +m[2] < 1 || +m[2] > 12) throw new AppError('Bulan tidak valid.');
   var awal = m[1] + '-' + m[2] + '-01';
   var akhir = m[1] + '-' + m[2] + '-' + ('0' + new Date(+m[1], +m[2], 0).getDate()).slice(-2);
-  var am = petaAlat_();
+  var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
   var hasil = semuaJadwal_().filter(function (r) {
     return r.tanggal_mulai <= akhir && r.tanggal_selesai >= awal;
-  }).map(function (r) { return keEvent_(r, user, am); });
-  hasil.sort(function (a, b) {
-    return (a.tanggal_mulai + a.jam_mulai).localeCompare(b.tanggal_mulai + b.jam_mulai);
-  });
+  }).map(function (r) { return keEvent_(r, user, am, bm); });
+  hasil.sort(urutWaktu_);
   return { events: hasil };
+}
+
+function urutWaktu_(a, b) {
+  return (a.tanggal_mulai + rentang_(a)[0]).localeCompare(b.tanggal_mulai + rentang_(b)[0]);
+}
+
+/** Daftar jadwal: yang akan datang, atau yang sudah lewat (lewat = true). p.jenis boleh kosong = semua. */
+function aksiJadwalList(user, p) {
+  var ini = Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd');
+  var jenis = p.jenis ? cekJenis_(p.jenis) : '';
+  var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
+  var hasil = semuaJadwal_().filter(function (r) {
+    return (!jenis || r._jenis === jenis) && (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini);
+  });
+  hasil.sort(urutWaktu_);
+  if (p.lewat === true) hasil.reverse();
+  return { events: hasil.slice(0, 400).map(function (r) { return keEvent_(r, user, am, bm); }), total: hasil.length };
+}
+
+/** Isian yang pernah dipakai, untuk pilihan otomatis di form. */
+function aksiSaran() {
+  var s = { artis: {}, klien: {}, lokasi: {} };
+  TUGAS.forEach(function (k) { s[k] = {}; });
+  semuaJadwal_().forEach(function (r) {
+    if (r.klien) s.klien[r.klien] = 1;
+    if (r.lokasi) s.lokasi[r.lokasi] = 1;
+    if (r._jenis === 'talent' && r.detail) s.artis[r.detail] = 1;
+    if (r._jenis === 'orkes') { var t = parseJson_(r.teknis, {}); TUGAS.forEach(function (k) { if (terisi_(t[k])) s[k][t[k]] = 1; }); }
+  });
+  Object.keys(s).forEach(function (k) { s[k] = Object.keys(s[k]).sort().slice(0, 200); });
+  return s;
 }
 
 // --- Cek bentrok -----------------------------------------------------------
 
 function menit_(j) { var p = j.split(':'); return +p[0] * 60 + +p[1]; }
 
+/** [mulai, selesai] dari jam yang diisi, atau perkiraan dari Pagi/Siang/Malam. Kosong bila keduanya tidak ada. */
+function rentang_(r) {
+  if (r.jam_mulai && r.jam_selesai) return [r.jam_mulai, r.jam_selesai];
+  return WAKTU[r.waktu] || [r.jam_mulai || '', ''];
+}
+
 /** Dua jadwal yang tanggalnya beririsan: apakah jamnya juga bertabrakan? */
 function jamBertabrakan_(a, b) {
-  if (!(a.jam_mulai && a.jam_selesai && b.jam_mulai && b.jam_selesai)) return true;
+  var ra = rentang_(a), rb = rentang_(b);
+  if (!ra[1] || !rb[1]) return true;
   if (a.tanggal_mulai !== a.tanggal_selesai || b.tanggal_mulai !== b.tanggal_selesai || a.tanggal_mulai !== b.tanggal_mulai) return true;
-  var a1 = menit_(a.jam_mulai), a2 = menit_(a.jam_selesai), b1 = menit_(b.jam_mulai), b2 = menit_(b.jam_selesai);
+  var a1 = menit_(ra[0]), a2 = menit_(ra[1]), b1 = menit_(rb[0]), b2 = menit_(rb[1]);
   if (a2 <= a1) a2 += 1440;
   if (b2 <= b1) b2 += 1440;
   return a1 < b2 && b1 < a2;
@@ -190,10 +254,11 @@ function tanggalIrisan_(a, b) {
 }
 
 /**
- * Cari bentrok untuk jadwal baru/yang diedit: crew sama, talent sama, alat melebihi stok.
- * Jadwal berstatus "batal" diabaikan.
+ * Cari bentrok untuk jadwal baru/yang diedit: acara sejenis di waktu sama, pemain, kru, artis, dan alat melebihi stok.
+ * Hanya pemberitahuan; pengguna boleh tetap menyimpan. Jadwal berstatus "batal" diabaikan.
+ * cekAcara = false: tidak memberi tahu soal acara sejenis (tanggal & waktu tidak berubah).
  */
-function cariBentrok_(jenis, baru, idAbaikan) {
+function cariBentrok_(jenis, baru, idAbaikan, cekAcara) {
   var peringatan = [];
   if (baru.status === 'batal') return peringatan;
   var am = petaAlat_();
@@ -204,13 +269,20 @@ function cariBentrok_(jenis, baru, idAbaikan) {
   semuaJadwal_().forEach(function (r) {
     if (r.status === 'batal' || r.id === idAbaikan) return;
     if (!tanggalIrisan_(baru, r) || !jamBertabrakan_(baru, r)) return;
-    var ket = '«' + r.judul + '» (' + JENIS[r._jenis].label + ', ' + r.tanggal_mulai + (r.tanggal_selesai !== r.tanggal_mulai ? ' s/d ' + r.tanggal_selesai : '') + ')';
+    var ket = '"' + r.judul + '" (' + JENIS[r._jenis].label + ', ' + tglIndo_(r.tanggal_mulai) + (r.waktu ? ' ' + r.waktu.toLowerCase() : '') + ')';
 
+    if (cekAcara && jenis === r._jenis && (jenis === 'orkes' || jenis === 'vl')) {
+      peringatan.push({ tipe: 'acara', pesan: 'Sudah ada jadwal di waktu yang sama: ' + ket + '.' });
+    }
+    if (jenis === 'orkes' && r._jenis === 'orkes' && terisi_(baru.teknis.pemain) &&
+        String(parseJson_(r.teknis, {}).pemain || '').toLowerCase() === baru.teknis.pemain.toLowerCase()) {
+      peringatan.push({ tipe: 'pemain', pesan: 'Pemain ' + baru.teknis.pemain + ' sudah main di ' + ket + '.' });
+    }
     crewArr_(r.crew).forEach(function (c) {
-      if (crewBaru[c.toLowerCase()]) peringatan.push({ tipe: 'crew', pesan: 'Crew ' + crewBaru[c.toLowerCase()] + ' sudah bertugas di ' + ket + '.' });
+      if (crewBaru[c.toLowerCase()]) peringatan.push({ tipe: 'crew', pesan: 'Kru ' + crewBaru[c.toLowerCase()] + ' sudah bertugas di ' + ket + '.' });
     });
     if (jenis === 'talent' && r._jenis === 'talent' && baru.detail && r.detail.toLowerCase() === baru.detail.toLowerCase()) {
-      peringatan.push({ tipe: 'talent', pesan: 'Talent ' + baru.detail + ' sudah dibooking di ' + ket + '.' });
+      peringatan.push({ tipe: 'talent', pesan: baru.detail + ' sudah dipesan di ' + ket + '.' });
     }
     parseJson_(r.alat, []).forEach(function (x) { pakaiLain[x.id] = (pakaiLain[x.id] || 0) + x.qty; });
   });
@@ -227,22 +299,149 @@ function cariBentrok_(jenis, baru, idAbaikan) {
   return peringatan;
 }
 
+// --- Jadwal yang mengikuti orkes --------------------------------------------
+// Jadwal Videotron & Lighting dan Artis bisa "menempel" ke satu orkes (kolom sumber = id orkes).
+// Tanggal, waktu, dan lokasinya selalu disalin dari orkes tersebut.
+
+/** Isian pembagian dianggap kosong bila "-" atau "x" (kebiasaan di web lama). */
+function terisi_(v) {
+  var s = String(v === undefined || v === null ? '' : v).trim().toLowerCase();
+  return s !== '' && s !== '-' && s !== 'x';
+}
+
+function tglIndo_(s) {
+  var b = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], p = String(s).split('-');
+  return +p[2] + ' ' + b[+p[1] - 1] + ' ' + p[0];
+}
+
+function ikutOrkes_(r, o) {
+  ['tanggal_mulai', 'tanggal_selesai', 'waktu', 'jam_mulai', 'jam_selesai', 'lokasi', 'link_peta'].forEach(function (k) { r[k] = o[k]; });
+  return r;
+}
+
+function judulVl_(o, t) {
+  var isi = t.videotron && t.lighting ? 'Videotron & Lighting' : t.lighting ? 'Lighting' : 'Videotron';
+  return (isi + ': ' + o.judul).slice(0, 120);
+}
+
+/** Jadwal yang menempel ke orkes, terurut dari baris terbawah supaya aman dihapus berurutan. */
+function anakOrkes_(jenis, idOrkes) {
+  return bacaTabel(JENIS[jenis].sheet).filter(function (r) { return r.sumber === idOrkes; })
+    .sort(function (a, b) { return b._baris - a._baris; });
+}
+
+/** Tolak hapus bila ada uang yang sudah tercatat, supaya catatan pembayaran tidak hilang diam-diam. */
+function cekBolehHapus_(r) {
+  if (petaBayar_()[r.id]) {
+    throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan pembayaran. Hapus dulu pembayarannya, atau ubah statusnya menjadi batal.');
+  }
+}
+
+/** Samakan jadwal videotron & artis setelah orkes diubah. Di dalam kunci. */
+function samakanAnak_(o, statusBerubah) {
+  anakOrkes_('vl', o.id).forEach(function (r) {
+    ikutOrkes_(r, o);
+    r.judul = judulVl_(o, parseJson_(r.teknis, {}));
+    if (statusBerubah) r.status = o.status;
+    r.diubah = sekarang_();
+    ubahBaris(JENIS.vl.sheet, r._baris, r);
+  });
+  anakOrkes_('talent', o.id).forEach(function (r) {
+    ikutOrkes_(r, o);
+    r.judul = o.judul;
+    if (statusBerubah) r.status = o.status;
+    r.diubah = sekarang_();
+    ubahBaris(JENIS.talent.sheet, r._baris, r);
+  });
+}
+
+/** Cek bentrok artis yang menempel bila orkes pindah tanggal/waktu. */
+function bentrokArtisIkut_(o) {
+  var hasil = [];
+  anakOrkes_('talent', o.id).forEach(function (r) {
+    if (r.status === 'batal') return;
+    hasil = hasil.concat(cariBentrok_('talent', ikutOrkes_({ status: 'pasti', crew: [], alat: [], teknis: {}, detail: r.detail }, o), r.id, false));
+  });
+  return hasil;
+}
+
+/**
+ * p = { id, data: {pemain, panggung, ...}, paksa? }. Simpan pembagian tugas satu orkes.
+ * LED/lighting terisi -> jadwal Videotron & Lighting dibuat/diperbarui; dikosongkan -> dihapus.
+ * Isian yang sudah dilengkapi tim videotron (ukuran, genset, rigging, dst.) tidak ditimpa.
+ */
+function aksiPembagianSimpan(user, p) {
+  var d = p.data && typeof p.data === 'object' ? p.data : {}, tugas = {};
+  TUGAS.forEach(function (k) { tugas[k] = teks_(d[k], 'Isian ' + k, 100, false); });
+
+  var hasil = denganKunci(function () {
+    var o = ambilJadwal_('orkes', p.id);
+    var lama = parseJson_(o.teknis, {});
+    var cek = ikutOrkes_({ status: o.status, crew: [], alat: [], teknis: tugas, detail: '' }, o);
+    var bentrok = String(lama.pemain || '').toLowerCase() === tugas.pemain.toLowerCase() ? [] : cariBentrok_('orkes', cek, o.id, false);
+    if (bentrok.length && p.paksa !== true) return { tersimpan: false, bentrok: bentrok };
+
+    var adaLed = terisi_(tugas.led), adaLampu = terisi_(tugas.lighting), anak = anakOrkes_('vl', o.id);
+    if (!adaLed && !adaLampu) {
+      anak.forEach(cekBolehHapus_);
+      anak.forEach(function (r) { hapusBaris(JENIS.vl.sheet, r._baris); });
+    } else {
+      var r = anak[0] || {
+        id: idBaru(JENIS.vl.prefix), klien: '', crew: '', alat: '[]', harga: 0, catatan: '', nota_no: '', nota_foto: '[]',
+        status: o.status, dibuat_oleh: user.username, dibuat: sekarang_(), teknis: '{}', sumber: o.id, peran: ''
+      };
+      var t = bersihkanKebutuhan_(parseJson_(r.teknis, {}));
+      t.videotron = adaLed; t.lighting = adaLampu;
+      ikutOrkes_(r, o);
+      r.teknis = JSON.stringify(t);
+      r.judul = judulVl_(o, t);
+      r.detail = [adaLed ? 'LED: ' + tugas.led : '', adaLampu ? 'Lighting: ' + tugas.lighting : ''].filter(Boolean).join(', ').slice(0, 150);
+      r.diubah = sekarang_();
+      if (r._baris) ubahBaris(JENIS.vl.sheet, r._baris, r); else tambahBaris(JENIS.vl.sheet, r);
+    }
+    o.teknis = JSON.stringify(tugas);
+    o.diubah = sekarang_();
+    ubahBaris(JENIS.orkes.sheet, o._baris, o);
+    return { tersimpan: true, bentrok: bentrok, videotron: adaLed || adaLampu, judul: o.judul, id: o.id };
+  });
+  if (hasil.tersimpan) catatLog(user.username, 'pembagian_tugas', JENIS.orkes.sheet, hasil.id, 'Pembagian tugas: ' + hasil.judul);
+  return hasil;
+}
+
 // --- Simpan / hapus --------------------------------------------------------
 
 /**
- * p = { jenis, id?, data, paksa? }.
+ * p = { jenis, id?, data, paksa? }. Untuk artis, data.sumber = id orkes (kosong = kunci tanggal saja).
  * Jika ada bentrok dan paksa bukan true, tidak disimpan; daftar bentrok dikembalikan untuk dikonfirmasi.
  */
 function aksiJadwalSimpan(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
-  var bersih = bersihkanJadwal_(jenis, p.data);
   var idEdit = p.id ? String(p.id) : '';
+  var data = p.data && typeof p.data === 'object' ? p.data : {};
 
   var hasil = denganKunci(function () {
-    var lama = null;
-    if (idEdit) lama = ambilJadwal_(jenis, idEdit);
-    var bentrok = cariBentrok_(jenis, bersih, idEdit);
+    var lama = idEdit ? ambilJadwal_(jenis, idEdit) : null;
+    var sumber = jenis === 'talent' ? String(data.sumber || '') : lama ? lama.sumber : '';
+    var orkes = sumber ? cariId(JENIS.orkes.sheet, 'id', sumber) : null;
+    if (sumber && !orkes) {
+      if (jenis === 'talent') throw new AppError('Jadwal orkes yang dipilih sudah tidak ada.');
+      sumber = '';
+    }
+    if (orkes) { ikutOrkes_(data, orkes); data.judul = jenis === 'talent' ? orkes.judul : lama.judul; }
+    if (jenis === 'talent' && !orkes && !String(data.judul || '').trim()) data.judul = ('Kunci tanggal: ' + String(data.detail || '')).slice(0, 120);
+
+    var bersih = bersihkanJadwal_(jenis, data);
+    if (jenis === 'orkes' && lama) bersih.teknis = parseJson_(lama.teknis, {});
+    if (jenis === 'orkes') bersih.teknis.pemain = String(bersih.teknis.pemain || '');
+    if (orkes && jenis === 'vl') bersih.judul = judulVl_(orkes, bersih.teknis);
+    if (lama && bersih.harga < (petaBayar_()[lama.id] || 0)) throw new AppError('Harga tidak boleh lebih kecil dari uang yang sudah dibayar.');
+
+    var pindah = !lama || ['tanggal_mulai', 'tanggal_selesai', 'waktu', 'jam_mulai', 'jam_selesai'].some(function (k) { return lama[k] !== bersih[k]; });
+    var bentrok = cariBentrok_(jenis, bersih, idEdit, pindah);
+    if (jenis === 'orkes' && lama && pindah && bersih.status !== 'batal') {
+      bentrok = bentrok.concat(bentrokArtisIkut_(ikutOrkes_({ id: lama.id }, bersih)));
+    }
     if (bentrok.length && p.paksa !== true) return { tersimpan: false, bentrok: bentrok };
 
     var baris = {
@@ -255,33 +454,44 @@ function aksiJadwalSimpan(user, p) {
       nota_no: lama ? lama.nota_no : '', nota_foto: lama ? lama.nota_foto : '[]',
       status: bersih.status,
       dibuat_oleh: lama ? lama.dibuat_oleh : user.username,
-      dibuat: lama ? lama.dibuat : sekarang_(), diubah: sekarang_()
+      dibuat: lama ? lama.dibuat : sekarang_(), diubah: sekarang_(),
+      waktu: bersih.waktu, link_peta: bersih.link_peta, teknis: JSON.stringify(bersih.teknis), sumber: sumber, peran: bersih.peran
     };
     if (lama) ubahBaris(JENIS[jenis].sheet, lama._baris, baris); else tambahBaris(JENIS[jenis].sheet, baris);
-    return { tersimpan: true, id: baris.id, bentrok: bentrok };
+    if (jenis === 'orkes' && lama) samakanAnak_(baris, lama.status !== baris.status);
+    return { tersimpan: true, id: baris.id, bentrok: bentrok, judul: baris.judul, tanggal: baris.tanggal_mulai };
   });
 
   if (hasil.tersimpan) {
     catatLog(user.username, idEdit ? 'ubah_jadwal' : 'tambah_jadwal', JENIS[jenis].sheet, hasil.id,
-      (idEdit ? 'Ubah ' : 'Tambah ') + JENIS[jenis].label + ': ' + bersih.judul + ' (' + bersih.tanggal_mulai + ')' +
+      (idEdit ? 'Ubah ' : 'Tambah ') + JENIS[jenis].label + ': ' + hasil.judul + ' (' + tglIndo_(hasil.tanggal) + ')' +
       (hasil.bentrok.length ? ' [disimpan walau ada ' + hasil.bentrok.length + ' bentrok]' : ''));
   }
   return hasil;
 }
 
+/** Hapus jadwal. Menghapus orkes ikut menghapus jadwal videotron & artis yang menempel. */
 function aksiJadwalHapus(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
-  var info = denganKunci(function () {
-    var r = ambilJadwal_(jenis, p.id);
-    hapusBaris(JENIS[jenis].sheet, r._baris);
-    return r;
+  var dihapus = denganKunci(function () {
+    var r = ambilJadwal_(jenis, p.id), anak = [];
+    if (jenis === 'orkes') {
+      anakOrkes_('vl', r.id).forEach(function (x) { x._jenis = 'vl'; anak.push(x); });
+      anakOrkes_('talent', r.id).forEach(function (x) { x._jenis = 'talent'; anak.push(x); });
+    }
+    var semua = [r].concat(anak);
+    semua.forEach(cekBolehHapus_);
+    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); });
+    return semua;
   });
-  // Foto nota ikut dibuang ke tempat sampah Drive
-  parseJson_(info.nota_foto, []).forEach(function (fid) {
-    try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { console.error('Foto tidak bisa dihapus: ' + e); }
+  dihapus.forEach(function (x) {
+    // Foto ikut dibuang ke tempat sampah Drive
+    parseJson_(x.nota_foto, []).forEach(function (fid) {
+      try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { console.error('Foto tidak bisa dihapus: ' + e); }
+    });
+    catatLog(user.username, 'hapus_jadwal', JENIS[x._jenis].sheet, x.id, 'Hapus ' + JENIS[x._jenis].label + ': ' + x.judul + ' (' + tglIndo_(x.tanggal_mulai) + ')' + (x.nota_no ? ', invoice ' + x.nota_no : ''));
   });
-  catatLog(user.username, 'hapus_jadwal', JENIS[jenis].sheet, info.id, 'Hapus ' + JENIS[jenis].label + ': ' + info.judul + ' (' + info.tanggal_mulai + ')' + (info.nota_no ? ' nota ' + info.nota_no : ''));
   return { ok: true };
 }
 

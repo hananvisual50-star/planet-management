@@ -8,9 +8,11 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Data.gs` baca/tulis Sheets, `denganKunci`, `catatLog`, `setupAwal`, `setupOtomatis`
 - `Auth.gs` hash password, login/sesi, kelola akun, `buatAdminPertama`
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
-- `Nota.gs` nomor nota PP/YYYY/MM/0001, nota HTML/PDF, foto nota (Drive)
+- `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
+- `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
+- `logo.html` logo utama + vendor (base64 WebP, `window.LOGO`). Gambar sumber di `aset/logo/`. Logo vendor wajib di latar gelap (sebagian berwarna putih).
 - `preview/` server preview lokal (BUKAN bagian aplikasi; tidak ikut di-push ke Apps Script)
 
 ## Cara menjalankan preview (tanpa deploy)
@@ -29,7 +31,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 5. **Penulisan Sheets di dalam `denganKunci()`**, jangan disarangkan (kunci tidak reentrant).
 6. **Urutan muat file `.gs` tidak dijamin**: jangan memakai fungsi dari file lain di kode tingkat-atas (top-level); pakai di dalam fungsi.
 7. Return dari `api()` harus JSON polos (tanpa objek `Date`).
-8. Mengubah `SCHEMA` (kolom) tidak mengubah tab yang sudah ada di Sheet produksi: tambahkan kolom di AKHIR dan catat langkah migrasi manual di PR.
+8. Kolom/tab baru di `SCHEMA`: tambahkan kolom HANYA di AKHIR, lalu naikkan `APP.SKEMA`. `pastikanSkema_()` melengkapi Sheet produksi otomatis saat web pertama dibuka. Jangan mengganti nama, menghapus, atau memindah kolom lama.
 9. Jangan ubah `APP.HASH_RONDE` atau cara hash (semua password lama jadi tidak cocok).
 10. Jangan edit `appsscript.json` (scope/akses web app) tanpa alasan jelas.
 
@@ -39,6 +41,13 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - PR otomatis dicek sintaks (workflow "Cek kode"). Cek lokal: `node --check` pada salinan `.gs` -> `.js`.
 - Commit pesan Indonesia/Inggris singkat, gaya `feat:`, `fix:`, `docs:`.
 - Jangan commit `.clasp.test.json` dan `.clasprc.json`.
+
+## Aturan usaha
+- Jadwal Videotron & Lighting dan Artis bisa menempel ke orkes (`sumber` = id orkes): tanggal, waktu, alamat selalu ikut orkesnya. Isi LED/lighting di Pembagian -> jadwal vl dibuat otomatis.
+- Bentrok hanya pemberitahuan, jadwal tetap boleh disimpan.
+- Jadwal yang punya pembayaran tidak bisa dihapus.
+- Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
+- Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").
 
 ## Hak peran
 `admin` semua | `editor_orkes` Orkes+Talent | `editor_vl` VL+Sewa Alat+kelola alat | `crew` hanya melihat (tanpa harga).

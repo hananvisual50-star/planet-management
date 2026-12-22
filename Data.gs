@@ -26,7 +26,7 @@ function denganKunci(fn) {
   try {
     kunci.waitLock(20000);
   } catch (e) {
-    throw new AppError('Server sedang sibuk, coba lagi sebentar.');
+    throw new AppError('Sedang banyak yang menyimpan. Coba lagi sebentar.');
   }
   try {
     return fn();
@@ -143,7 +143,7 @@ function setupAwal() {
   Object.keys(SCHEMA).forEach(function (nama) {
     var kol = SCHEMA[nama];
     var sh = ss.getSheetByName(nama);
-    if (sh) return;
+    if (sh) return lengkapiKolom_(sh, nama);
     sh = ss.insertSheet(nama);
     sh.getRange(1, 1, 1, kol.length).setValues([kol]).setFontWeight('bold').setBackground('#e5e7eb');
     sh.setFrozenRows(1);
@@ -164,7 +164,30 @@ function setupAwal() {
   Object.keys(CONFIG_DEFAULT).forEach(function (k) {
     if (!ada[k]) tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] });
   });
+  PropertiesService.getScriptProperties().setProperty('SKEMA_VERSI', String(APP.SKEMA));
   Logger.log('Setup tab selesai.');
+}
+
+/** Tambah header kolom baru di AKHIR tab yang sudah ada. Tidak menyentuh data atau kolom lama. */
+function lengkapiKolom_(sh, nama) {
+  var kol = SCHEMA[nama], kurang = kol.length - sh.getMaxColumns();
+  if (kurang > 0) sh.insertColumnsAfter(sh.getMaxColumns(), kurang);
+  var kepala = sh.getRange(1, 1, 1, kol.length).getValues()[0];
+  kol.forEach(function (k, i) {
+    if (String(kepala[i]) === k) return;
+    if (String(kepala[i])) throw new Error('Kolom ' + (i + 1) + ' di tab ' + nama + ' berisi "' + kepala[i] + '", seharusnya "' + k + '".');
+    if (!KOLOM_ANGKA[k]) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    sh.getRange(1, i + 1, 1, 1).setValues([[k]]).setFontWeight('bold').setBackground('#e5e7eb');
+  });
+}
+
+/** Dipanggil api(): setelah kode versi baru dipasang, tab/kolom baru dilengkapi sekali secara otomatis. */
+function pastikanSkema_() {
+  var p = PropertiesService.getScriptProperties();
+  if (Number(p.getProperty('SKEMA_VERSI')) >= APP.SKEMA) return;
+  denganKunci(function () {
+    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) setupAwal();
+  });
 }
 
 /**

@@ -1,87 +1,116 @@
 /**
- * Nota.gs — nomor nota otomatis (PP/YYYY/MM/0001), nota cetak/PDF, dan unggah foto nota ke Drive.
- * Harga diisi manual di jadwal; nota hanya menampilkannya.
+ * Nota.gs — invoice (tagihan), pembayaran + kwitansi, dan foto bukti di Drive.
+ * Nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001 (mulai lagi dari 1 tiap bulan).
+ * Gambar invoice/kwitansi digambar di browser (dokumen.html); server hanya mengirim data.
  */
 
-function esc_(s) {
-  return String(s === null || s === undefined ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-function rupiah_(n) {
-  return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
-/** Nomor berikutnya; counter di-reset tiap bulan. WAJIB dipanggil di dalam denganKunci. */
-function nomorNotaBerikut_() {
+/** Nomor berikutnya untuk 'nota' (invoice) atau 'kwitansi'. WAJIB dipanggil di dalam denganKunci. */
+function nomorBerikut_(macam) {
   var now = new Date();
   var y = Utilities.formatDate(now, APP.TZ, 'yyyy'), m = Utilities.formatDate(now, APP.TZ, 'MM');
-  var kunci = 'nota_' + y + '_' + m;
+  var kunci = macam + '_' + y + '_' + m;
   var r = cariId('counters', 'kunci', kunci), n;
   if (r) { n = r.nilai + 1; r.nilai = n; ubahBaris('counters', r._baris, r); }
   else { n = 1; tambahBaris('counters', { kunci: kunci, nilai: 1 }); }
-  return 'PP/' + y + '/' + m + '/' + ('0000' + n).slice(-4);
+  return (macam === 'nota' ? 'PP/' : 'KW/') + y + '/' + m + '/' + ('0000' + n).slice(-4);
 }
 
-/** Pastikan jadwal punya nomor nota; kembalikan baris terbaru. Di dalam kunci. */
-function pastikanNomor_(jenis, id) {
-  var r = ambilJadwal_(jenis, id);
-  if (!r.nota_no) {
-    r.nota_no = nomorNotaBerikut_();
-    r.diubah = sekarang_();
-    ubahBaris(JENIS[jenis].sheet, r._baris, r);
-  }
-  return r;
+/** Total uang masuk per id jadwal. */
+function petaBayar_() {
+  var p = {};
+  bacaTabel('pembayaran').forEach(function (b) { p[b.jadwal_id] = (p[b.jadwal_id] || 0) + b.jumlah; });
+  return p;
 }
 
-function notaHtml_(r, jenis) {
-  var cfg = bacaConfig(), am = petaAlat_();
-  var alat = parseJson_(r.alat, []).map(function (x) {
-    return '<tr><td>' + esc_(am[x.id] ? am[x.id].nama : '(alat dihapus)') + '</td><td class="c">' + esc_(x.qty) + '</td></tr>';
-  }).join('');
-  var tgl = r.tanggal_mulai + (r.tanggal_selesai !== r.tanggal_mulai ? ' s/d ' + r.tanggal_selesai : '');
-  var jam = r.jam_mulai ? (r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')) : '';
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nota ' + esc_(r.nota_no) + '</title><style>' +
-    'body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:28px}' +
-    'h1{font-size:20px;margin:0}.k{color:#555}.hd{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px}' +
-    'table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.c{text-align:center;width:80px}' +
-    '.tot{font-size:16px;font-weight:bold;text-align:right;margin-top:12px}.tt{display:flex;justify-content:space-between;margin-top:50px;text-align:center}' +
-    '.tt div{width:40%}.gr{margin-top:60px;border-top:1px solid #111;padding-top:4px}' +
-    '</style></head><body>' +
-    '<div class="hd"><div><h1>' + esc_(cfg.nama_usaha) + '</h1><div class="k">' + esc_(cfg.alamat) + '<br>' + esc_(cfg.telepon) + '</div></div>' +
-    '<div style="text-align:right"><h1>NOTA</h1><b>' + esc_(r.nota_no) + '</b><br><span class="k">Tanggal terbit: ' + esc_(Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd')) + '</span></div></div>' +
-    '<table><tr><th style="width:130px">Klien</th><td>' + esc_(r.klien || '-') + '</td></tr>' +
-    '<tr><th>Acara</th><td>' + esc_(r.judul) + ' <span class="k">(' + esc_(JENIS[jenis].label) + ')</span></td></tr>' +
-    (r.detail ? '<tr><th>' + esc_(JENIS[jenis].detail_label) + '</th><td>' + esc_(r.detail) + '</td></tr>' : '') +
-    '<tr><th>Tanggal</th><td>' + esc_(tgl) + (jam ? ' · ' + esc_(jam) : '') + '</td></tr>' +
-    '<tr><th>Lokasi</th><td>' + esc_(r.lokasi || '-') + '</td></tr></table>' +
-    (alat ? '<table><tr><th>Peralatan</th><th class="c">Jumlah</th></tr>' + alat + '</table>' : '') +
-    '<div class="tot">TOTAL: ' + esc_(rupiah_(r.harga)) + '</div>' +
-    (r.catatan ? '<p class="k">Catatan: ' + esc_(r.catatan) + '</p>' : '') +
-    '<p>' + esc_(cfg.catatan_nota) + '</p>' +
-    '<div class="tt"><div>Hormat kami<div class="gr">' + esc_(cfg.nama_usaha) + '</div></div><div>Penerima<div class="gr">' + esc_(r.klien || '') + '</div></div></div>' +
-    '</body></html>';
+function daftarBayar_(idJadwal) {
+  return bacaTabel('pembayaran').filter(function (b) { return b.jadwal_id === idJadwal; }).map(function (b) {
+    delete b._baris;
+    return b;
+  });
 }
 
-/** Buat (atau tampilkan ulang) nota otomatis. */
-function aksiNotaBuat(user, p) {
+function hasilTagihan_(user, r) {
+  return { event: keEvent_(r, user, petaAlat_()), pembayaran: daftarBayar_(r.id) };
+}
+
+/** Harga, pembayaran, dan sisa untuk satu jadwal. */
+function aksiTagihan(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
-  var r = denganKunci(function () { return pastikanNomor_(jenis, p.id); });
-  catatLog(user.username, 'buat_nota', JENIS[jenis].sheet, r.id, 'Nota ' + r.nota_no);
-  return { html: notaHtml_(r, jenis), event: keEvent_(r, user, petaAlat_()) };
+  return hasilTagihan_(user, ambilJadwal_(jenis, p.id));
 }
 
-/** Nota dalam bentuk PDF (base64) untuk diunduh. */
-function aksiNotaPdf(user, p) {
+/** Beri nomor invoice bila belum ada, lalu kembalikan datanya. */
+function aksiInvoiceBuat(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
-  var r = denganKunci(function () { return pastikanNomor_(jenis, p.id); });
-  var pdf = Utilities.newBlob(notaHtml_(r, jenis), 'text/html', 'nota.html').getAs('application/pdf');
-  return { nama: 'Nota-' + r.nota_no.replace(/\//g, '-') + '.pdf', data: Utilities.base64Encode(pdf.getBytes()) };
+  var baru = false;
+  var r = denganKunci(function () {
+    var row = ambilJadwal_(jenis, p.id);
+    if (!row.harga) throw new AppError('Harga belum diisi. Ubah jadwal ini dan isi harganya dulu.');
+    if (!row.nota_no) {
+      row.nota_no = nomorBerikut_('nota');
+      row.diubah = sekarang_();
+      ubahBaris(JENIS[jenis].sheet, row._baris, row);
+      baru = true;
+    }
+    return row;
+  });
+  if (baru) catatLog(user.username, 'buat_invoice', JENIS[jenis].sheet, r.id, 'Invoice ' + r.nota_no + ': ' + r.judul);
+  return hasilTagihan_(user, r);
 }
 
-// --- Foto nota -------------------------------------------------------------
+/** Catat uang masuk dan buat nomor kwitansinya. p = { jenis, id, data }. */
+function aksiBayarSimpan(user, p) {
+  var jenis = cekJenis_(p.jenis);
+  wajibEdit_(user, jenis);
+  var d = p.data && typeof p.data === 'object' ? p.data : {};
+  var untuk = String(d.untuk || ''), kop = String(d.kop || '');
+  if (UNTUK_BAYAR.indexOf(untuk) < 0) throw new AppError('Pilih pembayaran ini untuk apa.');
+  if (KOP.indexOf(kop) < 0) throw new AppError('Pilih bentuk kwitansi.');
+  var b = {
+    id: idBaru('B'), jenis: jenis, tanggal: tanggal_(d.tanggal, 'Tanggal bayar', true),
+    jumlah: angka_(d.jumlah, 'Jumlah uang', 1, 100000000000), untuk: untuk, kop: kop,
+    terima_dari: teks_(d.terima_dari, 'Diterima dari', 80, true), alamat: teks_(d.alamat, 'Alamat', 150, false),
+    keterangan: teks_(d.keterangan, 'Keterangan', 120, false), dibuat_oleh: user.username, dibuat: sekarang_()
+  };
+  if (!d.jumlah) throw new AppError('Jumlah uang wajib diisi.');
+  var r = denganKunci(function () {
+    var row = ambilJadwal_(jenis, p.id);
+    if (!row.harga) throw new AppError('Harga belum diisi. Ubah jadwal ini dan isi harganya dulu.');
+    var sisa = row.harga - (petaBayar_()[row.id] || 0);
+    if (b.jumlah > sisa) throw new AppError(sisa > 0 ? 'Jumlah uang lebih besar dari sisa tagihan.' : 'Tagihan ini sudah lunas.');
+    b.jadwal_id = row.id;
+    b.kwitansi_no = nomorBerikut_('kwitansi');
+    tambahBaris('pembayaran', b);
+    return row;
+  });
+  catatLog(user.username, 'catat_pembayaran', 'pembayaran', b.id, 'Kwitansi ' + b.kwitansi_no + ': ' + r.judul);
+  var hasil = hasilTagihan_(user, r);
+  hasil.baru = b.id;
+  return hasil;
+}
+
+function aksiBayarHapus(user, p) {
+  var b = denganKunci(function () {
+    var x = cariId('pembayaran', 'id', String(p.id || ''));
+    if (!x) throw new AppError('Pembayaran tidak ditemukan.');
+    wajibEdit_(user, cekJenis_(x.jenis));
+    hapusBaris('pembayaran', x._baris);
+    return x;
+  });
+  catatLog(user.username, 'hapus_pembayaran', 'pembayaran', b.id, 'Hapus kwitansi ' + b.kwitansi_no + ' (' + b.jumlah + ')');
+  return hasilTagihan_(user, ambilJadwal_(b.jenis, b.jadwal_id));
+}
+
+/** Gambar kwitansi kosong (hasil pindai asli) sebagai data URL. Diminta hanya saat perlu supaya web cepat dibuka. */
+function aksiKopGambar(user, p) {
+  var kop = String(p.kop || '');
+  if (kop !== 'rd' && kop !== 'pv') throw new AppError('Bentuk kwitansi tidak valid.');
+  return { gambar: include('kop_' + kop).trim() };
+}
+
+// --- Foto bukti -------------------------------------------------------------
 
 /** Periksa tanda awal file (magic bytes) agar yang diunggah benar-benar gambar. */
 function jenisGambar_(b) {
@@ -104,10 +133,10 @@ function aksiNotaUpload(user, p) {
   var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mime];
 
   var r = denganKunci(function () {
-    var row = pastikanNomor_(jenis, p.id);
+    var row = ambilJadwal_(jenis, p.id);
     var foto = parseJson_(row.nota_foto, []);
-    if (foto.length >= APP.MAKS_FOTO) throw new AppError('Maksimal ' + APP.MAKS_FOTO + ' foto per nota.');
-    var nama = row.nota_no.replace(/\//g, '-') + '_' + (foto.length + 1) + '_' + Date.now() + '.' + ext;
+    if (foto.length >= APP.MAKS_FOTO) throw new AppError('Maksimal ' + APP.MAKS_FOTO + ' foto per jadwal.');
+    var nama = (row.nota_no || row.id).replace(/\//g, '-') + '_' + (foto.length + 1) + '_' + Date.now() + '.' + ext;
     var file = DriveApp.getFolderById(prop_('NOTA_FOLDER_ID')).createFile(Utilities.newBlob(bytes, mime, nama));
     foto.push(file.getId());
     row.nota_foto = JSON.stringify(foto);
@@ -115,7 +144,7 @@ function aksiNotaUpload(user, p) {
     ubahBaris(JENIS[jenis].sheet, row._baris, row);
     return row;
   });
-  catatLog(user.username, 'upload_foto_nota', JENIS[jenis].sheet, r.id, 'Foto nota ' + r.nota_no);
+  catatLog(user.username, 'upload_foto_nota', JENIS[jenis].sheet, r.id, 'Foto bukti: ' + r.judul);
   return { event: keEvent_(r, user, petaAlat_()) };
 }
 
@@ -146,6 +175,6 @@ function aksiNotaFotoHapus(user, p) {
     return { row: row, fid: fid };
   });
   try { DriveApp.getFileById(res.fid).setTrashed(true); } catch (e) { console.error('Foto tidak bisa dihapus: ' + e); }
-  catatLog(user.username, 'hapus_foto_nota', JENIS[jenis].sheet, res.row.id, 'Hapus foto nota ' + res.row.nota_no);
+  catatLog(user.username, 'hapus_foto_nota', JENIS[jenis].sheet, res.row.id, 'Hapus foto bukti: ' + res.row.judul);
   return { event: keEvent_(res.row, user, petaAlat_()) };
 }

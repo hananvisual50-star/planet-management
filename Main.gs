@@ -22,7 +22,7 @@ function include(nama) {
  * Izin per jenis jadwal (editor_orkes / editor_vl) diperiksa lagi di dalam fungsi tujuan.
  */
 function rute_() {
-  var ADMIN = ['admin'];
+  var ADMIN = ['admin'], EDITOR = ['admin', 'editor_orkes', 'editor_vl'];
   return {
   login:          { publik: true, fn: aksiLogin },
   logout:         { fn: aksiLogout, bolehWajib: true },
@@ -30,6 +30,8 @@ function rute_() {
   gantiPassword:  { fn: aksiGantiPassword, bolehWajib: true },
 
   kalender:       { fn: aksiKalender },
+  jadwalList:     { fn: aksiJadwalList },
+  saran:          { fn: aksiSaran, roles: EDITOR },
   jadwalSimpan:   { fn: aksiJadwalSimpan, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   jadwalHapus:    { fn: aksiJadwalHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
@@ -37,8 +39,13 @@ function rute_() {
   alatSimpan:     { fn: aksiAlatSimpan, roles: ['admin', 'editor_vl'] },
   alatHapus:      { fn: aksiAlatHapus, roles: ['admin', 'editor_vl'] },
 
-  notaBuat:       { fn: aksiNotaBuat, roles: ['admin', 'editor_orkes', 'editor_vl'] },
-  notaPdf:        { fn: aksiNotaPdf, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  pembagianSimpan: { fn: aksiPembagianSimpan, roles: ['admin', 'editor_orkes'] },
+
+  tagihan:        { fn: aksiTagihan, roles: EDITOR },
+  invoiceBuat:    { fn: aksiInvoiceBuat, roles: EDITOR },
+  bayarSimpan:    { fn: aksiBayarSimpan, roles: EDITOR },
+  bayarHapus:     { fn: aksiBayarHapus, roles: EDITOR },
+  kopGambar:      { fn: aksiKopGambar, roles: EDITOR },
   notaUpload:     { fn: aksiNotaUpload, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   notaFotoGet:    { fn: aksiNotaFotoGet, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   notaFotoHapus:  { fn: aksiNotaFotoHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
@@ -59,18 +66,19 @@ function api(aksi, token, payload) {
     var ROUTES = rute_(); // dibuat saat dipanggil: urutan muat file .gs tidak dijamin
     if (typeof aksi !== 'string' || !ROUTES.hasOwnProperty(aksi)) throw new AppError('Aksi tidak dikenal.');
     var rute = ROUTES[aksi];
+    pastikanSkema_();
     var p = payload && typeof payload === 'object' ? payload : {};
     var user = null;
     if (!rute.publik) {
       user = periksaSesi(token);
-      if (user.wajibGanti && !rute.bolehWajib) throw new AppError('Anda harus mengganti password dulu.', 'GANTI');
-      if (rute.roles && rute.roles.indexOf(user.role) < 0) throw new AppError('Anda tidak punya izin untuk aksi ini.');
+      if (user.wajibGanti && !rute.bolehWajib) throw new AppError('Ganti kata sandi Anda dulu.', 'GANTI');
+      if (rute.roles && rute.roles.indexOf(user.role) < 0) throw new AppError('Akun Anda tidak boleh melakukan ini.');
     }
     return { ok: true, data: rute.fn(user, p) };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, error: e.message, kode: e.kode };
     console.error(aksi + ': ' + (e && e.stack || e));
-    return { ok: false, error: 'Terjadi kesalahan di server. Coba lagi atau hubungi admin.' };
+    return { ok: false, error: 'Ada gangguan. Coba lagi. Kalau masih gagal, hubungi admin.' };
   }
 }
 
@@ -79,7 +87,7 @@ function aksiLogList() {
 }
 
 function aksiConfigSimpan(user, p) {
-  var batas = { nama_usaha: 80, alamat: 200, telepon: 40, catatan_nota: 300 };
+  var batas = { nama_usaha: 80, alamat: 200, telepon: 40, catatan_nota: 300, rd_alamat: 200, rd_kontak: 120, pv_alamat: 200, pv_kontak: 120 };
   denganKunci(function () {
     Object.keys(batas).forEach(function (k) {
       if (!(k in p)) return;
