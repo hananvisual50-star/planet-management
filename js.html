@@ -181,8 +181,38 @@ function tampilLogin(pesan) {
     api('login', { username: u.value, password: p.value }).then(function (d) {
       S.token = d.token; simpanTok(d.token); mulai();
     }).catch(function (e) { er.textContent = e.message; });
-  } }, [h('h1', { text: 'Masuk' }), h('p', { class: 'kecil-teks', text: 'Jadwal, alat, invoice, dan kwitansi dalam satu tempat.' }), medan('Nama akun', u), medan('Kata sandi', p), er, h('button', { class: 'btn pri', type: 'submit', text: 'Masuk' })]);
+  } }, [h('h1', { text: 'Masuk' }), h('p', { class: 'kecil-teks', text: 'Jadwal, alat, invoice, dan kwitansi dalam satu tempat.' }), medan('Nama akun', u), medan('Kata sandi', p), er, h('button', { class: 'btn pri', type: 'submit', text: 'Masuk' }), btn('Lupa kata sandi?', 'tautan', tampilLupa)]);
   app.appendChild(h('div', { class: 'login' }, [logoUtama(), f, vendor()]));
+}
+
+function tampilLupa() {
+  var app = $('app'); kosongkan(app);
+  var er = h('div', { class: 'galat' }), kartu;
+  function langkah2(namaFile) {
+    var kode = h('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
+    var u = h('input', { value: 'admin', autocomplete: 'username', autocapitalize: 'none', required: true });
+    var baru = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+    var ulang = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+    var f = h('form', { class: 'kartu', onsubmit: function (ev) {
+      ev.preventDefault(); er.textContent = '';
+      if (baru.value !== ulang.value) { er.textContent = 'Kedua kata sandi baru tidak sama.'; return; }
+      api('lupaGanti', { kode: kode.value, username: u.value, baru: baru.value }).then(function (d) {
+        S.token = d.token; simpanTok(d.token); toast('Kata sandi sudah diganti.'); mulai();
+      }).catch(function (e) { er.textContent = e.message; });
+    } }, [h('h1', { text: 'Buat kata sandi baru' }),
+      h('p', { class: 'kecil-teks', text: 'Kode ada di Google Drive pemilik web ini, di file "' + namaFile + '". Buka file itu, lalu salin kodenya ke sini. Kode berlaku 30 menit.' }),
+      h('p', null, [h('a', { href: 'https://drive.google.com/drive/recent', target: '_blank', rel: 'noopener noreferrer', text: 'Buka Google Drive' })]),
+      medan('Kode', kode), medan('Nama akun admin', u), medan('Kata sandi baru', baru), medan('Ketik ulang kata sandi baru', ulang),
+      h('p', { class: 'kecil-teks', text: 'Minimal 8 karakter, berisi huruf dan angka.' }), er,
+      h('button', { class: 'btn pri', type: 'submit', text: 'Simpan dan masuk' }), btn('Kembali', '', function () { tampilLogin(); })]);
+    kartu.replaceWith(f);
+  }
+  kartu = h('div', { class: 'kartu' }, [h('h1', { text: 'Lupa kata sandi' }),
+    h('p', { text: 'Admin: tekan tombol di bawah. Kode akan ditaruh di Google Drive pemilik web ini.' }),
+    h('p', { class: 'kecil-teks', text: 'Bukan admin? Minta admin membuatkan kata sandi baru lewat menu Akun.' }), er,
+    btn('Buat kode', 'pri', function () { er.textContent = ''; api('lupaMinta').then(function (d) { langkah2(d.file); }).catch(function (e) { er.textContent = e.message; }); }),
+    btn('Kembali', '', function () { tampilLogin(); })]);
+  app.appendChild(h('div', { class: 'login' }, [logoUtama(), kartu]));
 }
 
 function tampilGanti(bolehBatal) {

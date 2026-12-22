@@ -105,5 +105,5 @@ Tips umum: biarkan satu admin yang mengelola deploy; backup manual bisa dipicu d
 - **"Konfigurasi server belum lengkap"** → Script Properties belum terisi; ulangi Langkah 2.
 - **"Database belum disiapkan"** → jalankan `setupAwal`.
 - **Layar putih setelah deploy** → pastikan file bernama `index`, `css`, `js` persis dan sudah deploy *New version*.
-- **Lupa password admin** → buka Sheet, tab `users`, hapus baris admin, jalankan `buatAdminPertama` lagi.
+- **Lupa kata sandi admin**: di halaman masuk tekan *Lupa kata sandi?*, lalu *Buat kode*. Kode muncul sebagai file teks di Google Drive akun pemilik web (berlaku 30 menit). Cara lama tetap bisa: hapus baris admin di tab `users`, jalankan `buatAdminPertama`.
 - **Tombol Cetak tidak jalan** → pakai *Unduh PDF*, lalu cetak dari PDF.
