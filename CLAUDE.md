@@ -10,9 +10,10 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
-- `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, menu sendiri, hanya admin)
+- `Uji.gs` "Periksa sistem": uji semua alur di Google asli memakai Spreadsheet sementara (`_ssCache` dialihkan lalu dikembalikan). Tambahkan langkah di sini kalau menambah fitur
+- `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
-- `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
+- `Backup.gs` salinan harian (menyala sendiri saat versi skema naik), periksa & pulihkan salinan (`SPREADSHEET_ID` diarahkan ke Spreadsheet baru, yang lama tidak ditimpa), `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
 - `logo.html` logo utama + vendor (base64 WebP, `window.LOGO`). Gambar sumber di `aset/logo/`. Logo vendor wajib di latar gelap (sebagian berwarna putih).
 - `pwa/` pembungkus PWA (Android & iPhone) di GitHub Pages; memuat web Apps Script dalam iframe dan bertukar pesan `postMessage` dengan `js.html` (tanda masuk, simpan file). Alamat web diisi workflow `pwa.yml` dari variabel `DEPLOYMENT_ID`, jangan ditulis di repo. Asal yang boleh memuat web diatur `bolehDimuat()` di `js.html`.
