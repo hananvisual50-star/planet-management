@@ -44,7 +44,7 @@ function normSel_(nilai, kolom) {
       ? Utilities.formatDate(nilai, APP.TZ, 'HH:mm')
       : Utilities.formatDate(nilai, APP.TZ, 'yyyy-MM-dd');
   }
-  return nilai === null || nilai === undefined ? '' : String(nilai);
+  return nilai === null || nilai === undefined ? '' : String(nilai).replace(/^'+=/, '=');
 }
 
 /** Baca seluruh tabel menjadi array objek. Tiap objek punya _baris (nomor baris di sheet). */
@@ -80,7 +80,9 @@ function cariId(nama, kolom, nilai) {
 function baris_(nama, o) {
   return SCHEMA[nama].map(function (k) {
     var v = o[k];
-    return v === undefined || v === null ? '' : v;
+    if (v === undefined || v === null) return '';
+    // Teks berawalan "=" dianggap rumus oleh setValues, juga di sel teks polos. Tanda ' mencegahnya; normSel_ membuangnya lagi.
+    return typeof v === 'string' && /^'*=/.test(v) ? "'" + v : v;
   });
 }
 
