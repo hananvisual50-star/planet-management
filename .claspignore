@@ -8,3 +8,5 @@ aset/**
 .claspignore
 .gitignore
 .git/**
+
+impor/**

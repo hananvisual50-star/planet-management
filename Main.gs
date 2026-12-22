@@ -74,7 +74,10 @@ function rute_() {
   salinanNyala:   { fn: aksiSalinanNyala, roles: ADMIN },
   salinanPeriksa: { fn: aksiSalinanPeriksa, roles: ADMIN },
   salinanPulihkan: { fn: aksiSalinanPulihkan, roles: ADMIN },
-  periksaSistem:  { fn: aksiPeriksaSistem, roles: ADMIN }
+  periksaSistem:  { fn: aksiPeriksaSistem, roles: ADMIN },
+  imporPeriksa:   { fn: aksiImporPeriksa, roles: ADMIN },
+  imporSimpan:    { fn: aksiImporSimpan, roles: ADMIN },
+  imporBatal:     { fn: aksiImporBatal, roles: ADMIN }
   };
 }
 
