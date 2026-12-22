@@ -139,7 +139,7 @@ function bacaConfig() {
  * Butuh Script Property SPREADSHEET_ID.
  */
 function setupAwal() {
-  var ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  var ss = ss_();
   Object.keys(SCHEMA).forEach(function (nama) {
     var kol = SCHEMA[nama];
     var sh = ss.getSheetByName(nama);
@@ -186,7 +186,7 @@ function pastikanSkema_() {
   var p = PropertiesService.getScriptProperties();
   if (Number(p.getProperty('SKEMA_VERSI')) >= APP.SKEMA) return;
   denganKunci(function () {
-    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) setupAwal();
+    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) { setupAwal(); pastikanSalinan_(); }
   });
 }
 

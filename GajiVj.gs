@@ -17,14 +17,77 @@ function petaGaji_() {
   return p;
 }
 
+/** Daftar VJ (tab vj) ditambah nama yang hanya ada di catatan gaji lama. aktif = 0: tidak dipakai lagi. */
+function daftarVj_(gaji) {
+  var ada = {}, l = bacaTabel('vj').map(function (v) {
+    ada[v.nama.toLowerCase()] = 1;
+    return { id: v.id, nama: v.nama, hp: v.hp, luar: v.luar === 1, aktif: v.aktif === 1 };
+  });
+  gaji.forEach(function (g) {
+    var k = g.vj.toLowerCase();
+    if (!ada[k]) { ada[k] = 1; l.push({ id: '', nama: g.vj, hp: '', luar: false, aktif: true }); }
+  });
+  return l.sort(function (a, b) { return a.luar - b.luar || a.nama.localeCompare(b.nama); });
+}
+
+/** Tulisan nama yang sudah ada di daftar; nama baru langsung didaftarkan. Di dalam kunci. */
+function namaVj_(nama) {
+  var v = daftarVj_(bacaTabel('gaji_vj')).filter(function (x) { return x.nama.toLowerCase() === nama.toLowerCase(); })[0];
+  if (v && v.id) return v.nama;
+  tambahBaris('vj', { id: idBaru('VJ'), nama: v ? v.nama : nama, hp: '', luar: 0, aktif: 1 });
+  return v ? v.nama : nama;
+}
+
+/** p = { lama: nama sekarang (kosong = VJ baru), nama, hp, luar, aktif }. Ganti nama ikut mengganti catatan gajinya. */
+function aksiVjSimpan(user, p) {
+  var d = { nama: teks_(p.nama, 'Nama VJ', 60, true), hp: hp_(p.hp), luar: p.luar === true ? 1 : 0, aktif: p.aktif === false ? 0 : 1 };
+  var lama = teks_(p.lama, 'Nama VJ', 60, false).toLowerCase();
+  denganKunci(function () {
+    var gaji = bacaTabel('gaji_vj'), semua = daftarVj_(gaji), kini = semua.filter(function (v) { return v.nama.toLowerCase() === lama; })[0];
+    if (lama && !kini) throw new AppError('VJ tidak ditemukan.');
+    if (semua.some(function (v) { return v !== kini && v.nama.toLowerCase() === d.nama.toLowerCase(); })) throw new AppError('Nama VJ ini sudah ada di daftar.');
+    if (!d.aktif && gaji.some(function (g) { return g.vj.toLowerCase() === lama && !g.dibayar_tgl; })) throw new AppError('VJ ini masih punya gaji yang belum dibayar.');
+    var baris = kini && kini.id ? cariId('vj', 'id', kini.id) : null;
+    d.id = baris ? baris.id : idBaru('VJ');
+    if (baris) ubahBaris('vj', baris._baris, d); else tambahBaris('vj', d);
+    if (kini && kini.nama !== d.nama) gaji.forEach(function (g) {
+      if (g.vj.toLowerCase() === lama) { g.vj = d.nama; ubahBaris('gaji_vj', g._baris, g); }
+    });
+  });
+  catatLog(user.username, lama ? 'ubah_vj' : 'tambah_vj', 'vj', d.id, d.nama + (d.aktif ? '' : ' (tidak dipakai lagi)'));
+  return { ok: true };
+}
+
+/** p = { vj, daftar: [{ id: id jadwal, gaji }] }. Beri satu VJ beberapa acara sekaligus, masing-masing dengan gajinya. */
+function aksiGajiPilih(user, p) {
+  var vj = teks_(p.vj, 'Nama VJ', 60, true), isi = {}, total = 0;
+  if (!Array.isArray(p.daftar) || !p.daftar.length) throw new AppError('Pilih dulu acaranya.');
+  if (p.daftar.length > 100) throw new AppError('Terlalu banyak acara sekaligus.');
+  p.daftar.forEach(function (x) { isi[String(x && x.id || '')] = angka_(x && x.gaji, 'Gaji', 0, 1000000000); });
+  denganKunci(function () {
+    var jadwal = {}, gaji = petaGaji_();
+    bacaTabel(JENIS.vl.sheet).forEach(function (r) { jadwal[r.id] = r; });
+    Object.keys(isi).forEach(function (id) {
+      if (!jadwal.hasOwnProperty(id)) throw new AppError('Ada jadwal yang sudah tidak ada. Buka ulang halaman ini.');
+      if (gaji[id]) throw new AppError('Acara "' + jadwal[id].judul + '" sudah punya VJ. Buka ulang halaman ini.');
+    });
+    vj = namaVj_(vj);
+    Object.keys(isi).forEach(function (id) {
+      total += isi[id];
+      tambahBaris('gaji_vj', { id: idBaru('G'), jadwal_id: id, vj: vj, gaji: isi[id], dibayar_tgl: '', catatan: '', dibuat_oleh: user.username, dibuat: sekarang_(), diubah: sekarang_() });
+    });
+  });
+  catatLog(user.username, 'isi_gaji_vj', 'gaji_vj', Object.keys(isi).join(', '), 'Gaji VJ ' + vj + ': ' + Object.keys(isi).length + ' acara (' + total + ')');
+  return { ok: true };
+}
+
 /** p = { bulan: 'YYYY-MM' }. Acara videotron bulan itu dan gajinya, serta bulan lain yang gajinya belum dibayar. */
 function aksiGajiList(user, p) {
   var bulan = String(p.bulan || '');
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(bulan)) throw new AppError('Bulan tidak valid.');
-  var gaji = petaGaji_(), acara = [], lain = {}, nama = {};
+  var gaji = petaGaji_(), acara = [], lain = {};
   bacaTabel(JENIS.vl.sheet).forEach(function (r) {
     var g = gaji[r.id], bln = r.tanggal_mulai.slice(0, 7);
-    if (g && g.vj) nama[g.vj.toLowerCase()] = g.vj;
     if (r.status === 'batal' ? !(g && g.dibayar_tgl) : !g && !pakaiVj_(r)) return;
     if (bln === bulan) {
       acara.push({
@@ -41,7 +104,7 @@ function aksiGajiList(user, p) {
   return {
     bulan: bulan, hariIni: hariIni_(), acara: acara.sort(urutWaktu_),
     lain: Object.keys(lain).sort().map(function (b) { return lain[b]; }),
-    nama: Object.keys(nama).sort().map(function (n) { return nama[n]; })
+    vj: daftarVj_(Object.keys(gaji).map(function (k) { return gaji[k]; }))
   };
 }
 
@@ -53,8 +116,7 @@ function aksiGajiSimpan(user, p) {
     var row = ambilJadwal_('vl', p.id), g = petaGaji_()[row.id];
     if (g && g.dibayar_tgl) throw new AppError('Gaji ini sudah ditandai dibayar. Batalkan dulu tandanya kalau mau mengubah.');
     if (!d.vj) { if (g) hapusBaris('gaji_vj', g._baris); return row; }
-    // Samakan tulisan nama dengan yang sudah ada, supaya "budi" dan "Budi" tidak dihitung sebagai dua orang
-    bacaTabel('gaji_vj').forEach(function (x) { if (x.id !== (g && g.id) && x.vj.toLowerCase() === d.vj.toLowerCase()) d.vj = x.vj; });
+    d.vj = namaVj_(d.vj); // "budi" dan "Budi" tidak dihitung sebagai dua orang
     var baris = {
       id: g ? g.id : idBaru('G'), jadwal_id: row.id, vj: d.vj, gaji: d.gaji, dibayar_tgl: '', catatan: d.catatan,
       dibuat_oleh: g ? g.dibuat_oleh : user.username, dibuat: g ? g.dibuat : sekarang_(), diubah: sekarang_()

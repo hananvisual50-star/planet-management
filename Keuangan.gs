@@ -34,6 +34,7 @@ function ringkasan_(user, jadwal, alatMap, bayar) {
       lewat: l.filter(function (r) { return r.tanggal_selesai < ini; }).length
     };
   }
+  if (user.role === 'admin') hasil.umurSalinan = umurSalinan_();
   return hasil;
 }
 

@@ -95,6 +95,10 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 5px}
 /* Gaji VJ */
 .kepala .bulan-vj{width:220px}
 .gaji-vj .baris-bayar:first-of-type{margin-top:8px}
+.gaji-vj .nominal{font-size:14px;color:var(--redup)}
+.gaji-vj .nominal b{color:var(--teks);font-size:15px}
+.pilih-acara{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--garis)}
+.pilih-acara .kecil-teks{padding-left:32px}
 .total-gaji{margin-top:10px;font-size:18px}
 
 /* Kalender */
@@ -166,6 +170,10 @@ dd.belum{color:var(--redup);font-weight:400}
 .centang{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:15px;cursor:pointer}
 .centang input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--utama)}
 .butuh{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;margin-bottom:8px}
+.lipat{border-top:1px solid var(--garis)}
+.lipat > summary{padding:14px 0}
+.lipat > div{padding-bottom:18px}
+.lipat > div > div:first-child > label{margin-top:0}
 summary{cursor:pointer;font-weight:600;font-size:15px;color:var(--utama-tua);padding:12px 0 4px}
 a{color:var(--utama)}
 [hidden]{display:none!important}
@@ -295,7 +303,7 @@ dl.rinci dd{margin:0;overflow-wrap:anywhere;font-weight:500}
   .dua.tetap{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
   .dua.tetap input{padding-inline:8px;font-size:15px}
   .dua.tetap .isian-tgl{padding-inline:9px;gap:6px;font-size:15px}
-  .dua.tetap .isian-tgl svg:first-child{display:none}
+  .dua.tetap .isian-tgl svg{display:none}
   dl.rinci{grid-template-columns:104px 1fr}
   .vendor-grid div{height:64px;padding:8px}
 }

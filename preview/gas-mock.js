@@ -66,6 +66,7 @@ class Range {
     return this;
   }
   setValue(v) { return this.setValues([[v]]); }
+  clearContent() { return this.setValues(Array.from({ length: this.nr }, () => Array(this.nc).fill(''))); }
   setFontWeight() { return this; }
   setBackground() { return this; }
   setNumberFormat() { return this; }
@@ -73,15 +74,16 @@ class Range {
 
 class Sheet {
   constructor(name) { this.name = name; this.data = []; }
-  getLastRow() { return this.data.length; }
+  getLastRow() { let n = this.data.length; while (n && this.data[n - 1].every((v) => v === '' || v === undefined)) n--; return n; }
   getMaxRows() { return 1000; }
   getMaxColumns() { return 26; }
   getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
-  appendRow(arr) { this.data.push(arr.slice()); }
+  appendRow(arr) { this.data.length = this.getLastRow(); this.data.push(arr.slice()); }
   deleteRow(r) { this.data.splice(r - 1, 1); }
   deleteRows(r, n) { this.data.splice(r - 1, n); }
   setFrozenRows() {}
   insertColumnsAfter() {}
+  insertRowsAfter() {}
 }
 
 class Spreadsheet {
@@ -97,7 +99,8 @@ class Spreadsheet {
 const spreadsheets = new Map();
 const SpreadsheetApp = {
   openById(id) { if (!spreadsheets.has(id)) spreadsheets.set(id, new Spreadsheet(id)); return spreadsheets.get(id); },
-  create() { return SpreadsheetApp.openById('SS-PREVIEW'); }
+  create() { return SpreadsheetApp.openById('SS-' + (++seq)); },
+  flush() {}
 };
 
 // ---- Properties / Cache / Lock ----
@@ -130,7 +133,11 @@ function bungkus(f) {
     getBlob: () => f.blob,
     setTrashed(t) { f.trashed = !!t; return w; },
     getDateCreated: () => f.created,
-    makeCopy: (nama, folder) => folder.createFile(newBlob('salinan', 'text/plain', nama))
+    makeCopy(nama, folder) {
+      const s = folder.createFile(newBlob('salinan', 'text/plain', nama)), asal = spreadsheets.get(f.id);
+      if (asal) asal.sheets.forEach((sh, n) => { SpreadsheetApp.openById(s.getId()).insertSheet(n).data = sh.data.map((r) => r.slice()); });
+      return s;
+    }
   };
   return w;
 }
@@ -146,12 +153,17 @@ function getFolder(id) {
 }
 const DriveApp = {
   getFolderById: getFolder,
+  getRootFolder: () => getFolder('ROOT'),
   createFile(blob) { console.log('[Drive utama] ' + blob.getName() + ': ' + Buffer.from(blob.getBytes()).toString('utf8').split('\n')[0]); return getFolder('ROOT').createFile(blob); },
   createFolder: () => getFolder('FOLDER-' + (++seq)),
   getFileById(id) { return files.has(id) ? bungkus(files.get(id)) : bungkus({ id, blob: newBlob('', 'text/plain', id), trashed: false, created: new Date() }); }
 };
 
 const Logger = { log: (...a) => console.log('[Logger]', ...a) };
-const ScriptApp = { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, inTimezone() { return this; }, create() {} }) };
+const pemicu = [];
+const ScriptApp = {
+  getProjectTriggers: () => pemicu.slice(), deleteTrigger(t) { pemicu.splice(pemicu.indexOf(t), 1); },
+  newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, inTimezone() { return this; }, create() { pemicu.push({ getHandlerFunction: () => fn }); } })
+};
 
 module.exports = { Utilities, SpreadsheetApp, PropertiesService, CacheService, LockService, DriveApp, Logger, ScriptApp, props };

@@ -60,6 +60,8 @@ function rute_() {
   gajiSimpan:     { fn: aksiGajiSimpan, roles: ADMIN },
   gajiBayar:      { fn: aksiGajiBayar, roles: ADMIN },
   gajiBatal:      { fn: aksiGajiBatal, roles: ADMIN },
+  gajiPilih:      { fn: aksiGajiPilih, roles: ADMIN },
+  vjSimpan:       { fn: aksiVjSimpan, roles: ADMIN },
 
   userList:       { fn: aksiUserList, roles: ADMIN },
   userSimpan:     { fn: aksiUserSimpan, roles: ADMIN },
@@ -67,7 +69,12 @@ function rute_() {
 
   logList:        { fn: aksiLogList, roles: ADMIN },
   configSimpan:   { fn: aksiConfigSimpan, roles: ADMIN },
-  backupSekarang: { fn: aksiBackupSekarang, roles: ADMIN }
+  backupSekarang: { fn: aksiBackupSekarang, roles: ADMIN },
+  salinanList:    { fn: aksiSalinanList, roles: ADMIN },
+  salinanNyala:   { fn: aksiSalinanNyala, roles: ADMIN },
+  salinanPeriksa: { fn: aksiSalinanPeriksa, roles: ADMIN },
+  salinanPulihkan: { fn: aksiSalinanPulihkan, roles: ADMIN },
+  periksaSistem:  { fn: aksiPeriksaSistem, roles: ADMIN }
   };
 }
 

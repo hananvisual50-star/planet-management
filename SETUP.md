@@ -15,6 +15,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Keuangan.gs` | Tagihan belum lunas, rekap bulanan, pengingat |
 | `dokumen.html`, `kop_rd.html`, `kop_pv.html` | Gambar kwitansi dan invoice (JPG/PDF) |
 | `GajiVj.gs` | Gaji VJ per acara videotron (hanya admin) |
+| `Uji.gs` | Tombol "Periksa sistem" di Pengaturan |
 | `Backup.gs` | Backup harian otomatis |
 | `Main.gs` | Pintu masuk web app + penjaga izin (`api`) |
 | `index.html`, `css.html`, `js.html` | Tampilan |
@@ -47,7 +48,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 3. Fungsi menolak jalan lagi jika admin sudah ada.
 
 ## Langkah 4 — Pasang backup harian
-Jalankan fungsi **`pasangTriggerBackup`** sekali. Backup berjalan tiap hari sekitar jam 02.00 WIB, menyimpan 30 salinan terakhir di folder backup. Di menu **Pemicu (Triggers)** di kiri, Anda bisa mengatur notifikasi email jika backup gagal.
+Menyala sendiri saat web pertama dibuka; statusnya ada di menu Pengaturan. Kalau perlu manual, jalankan fungsi **`pasangTriggerBackup`** sekali. Backup berjalan tiap hari sekitar jam 02.00 WIB, menyimpan 30 salinan terakhir di folder backup. Di menu **Pemicu (Triggers)** di kiri, Anda bisa mengatur notifikasi email jika backup gagal.
 
 ## Langkah 5 — Deploy web app
 1. Klik **Deploy → New deployment** → ikon roda gigi → **Web app**.
@@ -77,7 +78,7 @@ Admin memakai tab **Pengaturan** untuk nama usaha, alamat, dan catatan kaki nota
 
 ## Keamanan yang diterapkan
 - Password: SHA-256 + salt unik + pepper (rahasia di Script Properties), diputar 200 kali. Hash tidak pernah dikirim ke browser.
-- Sesi 12 jam; token acak, hanya hash-nya disimpan. Ganti/reset password atau menonaktifkan akun langsung mencabut semua sesi lama.
+- Sesi 30 hari; token acak, hanya hash-nya disimpan. Ganti/reset password atau menonaktifkan akun langsung mencabut semua sesi lama.
 - Salah password 5 kali → akun terkunci 15 menit.
 - Setiap aksi lewat `api()`: cek sesi → cek peran → validasi input di server. Frontend tidak dipercaya.
 - Foto di Drive tetap privat; hanya dilihat lewat aplikasi oleh editor.
