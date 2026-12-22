@@ -61,7 +61,7 @@ class Range {
     vals.forEach((rowVals, i) => {
       const idx = this.r - 1 + i;
       while (this.sh.data.length <= idx) this.sh.data.push([]);
-      rowVals.forEach((v, j) => { this.sh.data[idx][this.c - 1 + j] = v; });
+      rowVals.forEach((v, j) => { this.sh.data[idx][this.c - 1 + j] = typeof v === 'string' && v[0] === '=' ? '#NAME?' : v; }); // seperti Google: "=..." menjadi rumus
     });
     return this;
   }
