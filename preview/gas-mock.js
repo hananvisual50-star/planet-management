@@ -40,6 +40,8 @@ const Utilities = {
   getUuid: () => crypto.randomUUID(),
   formatDate,
   base64Encode: (arr) => unsigned(arr).toString('base64'),
+  base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : unsigned(d)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+  sleep() {},
   base64Decode: (s) => signed(Buffer.from(String(s), 'base64')),
   newBlob
 };
@@ -164,6 +166,9 @@ const DriveApp = {
   getFileById(id) { return files.has(id) ? bungkus(files.get(id)) : bungkus({ id, blob: newBlob('', 'text/plain', id), trashed: false, created: new Date() }); }
 };
 
+// Preview tidak mengirim pemberitahuan sungguhan
+const UrlFetchApp = { fetch(alamat) { console.log('[Push tiruan] ' + new URL(alamat).origin); return { getResponseCode: () => 201, getContentText: () => '' }; } };
+
 const Logger = { log: (...a) => console.log('[Logger]', ...a) };
 const pemicu = [];
 const ScriptApp = {
@@ -171,4 +176,4 @@ const ScriptApp = {
   newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, inTimezone() { return this; }, create() { pemicu.push({ getHandlerFunction: () => fn }); } })
 };
 
-module.exports = { Utilities, SpreadsheetApp, PropertiesService, CacheService, LockService, DriveApp, Logger, ScriptApp, props };
+module.exports = { Utilities, SpreadsheetApp, PropertiesService, CacheService, LockService, DriveApp, Logger, ScriptApp, UrlFetchApp, props };

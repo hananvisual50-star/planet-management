@@ -14,6 +14,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
 - `Untung.gs` biaya per acara (tab `biaya`, diketik bebas) dan untung bersih (Keuangan, hanya admin)
 - `Tabel.gs` tabel orkes per bulan (nama, bentrok, ongkos) dan tabel booking artis/MC/pemain (tab `artis`, `booking_artis`)
+- `Pemberitahuan.gs` pemberitahuan ke HP lewat Web Push tanpa isi (kunci di Script Property `PUSH_KUNCI`, dibuat sendiri); izin HP diminta di `pwa/app.js`, tulisannya di `pwa/sw.js`
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` salinan harian (menyala sendiri saat versi skema naik), periksa & pulihkan salinan (`SPREADSHEET_ID` diarahkan ke Spreadsheet baru, yang lama tidak ditimpa), `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)

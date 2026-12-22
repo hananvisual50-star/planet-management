@@ -42,6 +42,24 @@ function sapaPwa() {
     kePwa({ pp: 'siap' }); setTimeout(function () { ok(null); }, 1500);
   });
 }
+/** Coba pemberitahuan: PWA meminta izin HP dan memberi alamat HP, lalu server mengirim setelah jeda. */
+var dengarNotif = null;
+function cobaPemberitahuan() {
+  if (!diPwa) return toast('Buka lewat aplikasi Planet yang terpasang di HP, lalu coba lagi.', true);
+  api('pushKunci').then(function (d) {
+    window.removeEventListener('message', dengarNotif); // percobaan sebelumnya yang tidak selesai
+    window.addEventListener('message', dengarNotif = function (e) {
+      if (e.origin !== PWA || e.source !== window.top || !e.data || e.data.pp !== 'notif') return;
+      window.removeEventListener('message', dengarNotif);
+      if (typeof e.data.alamat !== 'string') return;
+      var m = modal('Coba pemberitahuan', [h('p', { text: 'Tunggu 3 detik, lalu tutup aplikasi ini dan kunci layar HP. Pemberitahuan datang sekitar 15 detik lagi.' })], [btn('Tutup', '', function () { m.tutup(); })]);
+      api('pushCoba', { alamat: e.data.alamat }, true).then(function () { toast('Pemberitahuan sudah dikirim.'); }).catch(function (x) {
+        m.tutup(); if (x.kode === 'PUSH_MATI') kePwa({ pp: 'notif-lepas' }); galat(x);
+      });
+    });
+    kePwa({ pp: 'notif', kunci: d.kunci });
+  }).catch(galat);
+}
 function simpanBerkas(blob, nama) {
   if (diPwa) return kePwa({ pp: 'berkas', nama: nama, isi: blob });
   var u = URL.createObjectURL(blob), a = h('a', { href: u, download: nama });
@@ -422,6 +440,7 @@ function tombolAkun() {
   var peran = PERAN[S.user.role].split(' (')[0];
   return h('button', { class: 'akun', type: 'button', 'aria-label': 'Akun ' + S.user.nama, onclick: function () {
     var m = modal(S.user.nama, [h('p', { class: 'kecil-teks', text: 'Masuk sebagai ' + S.user.username + ' (' + peran + ')' })], [
+      btn('Coba pemberitahuan', '', function () { m.tutup(); cobaPemberitahuan(); }),
       btn('Ganti kata sandi', '', function () { m.tutup(); tampilGanti(true); }),
       btn('Keluar', 'bahaya', function () {
         m.tutup();
