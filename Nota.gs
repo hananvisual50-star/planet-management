@@ -43,13 +43,12 @@ function notaHtml_(r, jenis) {
   var jam = r.jam_mulai ? (r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')) : '';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nota ' + esc_(r.nota_no) + '</title><style>' +
     'body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:28px}' +
-    'h1{font-size:20px;margin:0}.k{color:#555}.hd{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px}' +
+    'h1{font-size:20px;margin:0}.k{color:#555}.hd{border-bottom:2px solid #6b2fa0;margin:0 0 14px}.hd td,.tt td{border:0;padding:0 0 10px;vertical-align:top}' +
     'table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.c{text-align:center;width:80px}' +
-    '.tot{font-size:16px;font-weight:bold;text-align:right;margin-top:12px}.tt{display:flex;justify-content:space-between;margin-top:50px;text-align:center}' +
-    '.tt div{width:40%}.gr{margin-top:60px;border-top:1px solid #111;padding-top:4px}' +
+    '.tot{font-size:16px;font-weight:bold;text-align:right;margin-top:12px}.tt{margin-top:44px}.tt td{text-align:center;width:40%}.tt td.sela{width:20%}.gr{margin-top:60px;border-top:1px solid #111;padding-top:4px}' +
     '</style></head><body>' +
-    '<div class="hd"><div><h1>' + esc_(cfg.nama_usaha) + '</h1><div class="k">' + esc_(cfg.alamat) + '<br>' + esc_(cfg.telepon) + '</div></div>' +
-    '<div style="text-align:right"><h1>NOTA</h1><b>' + esc_(r.nota_no) + '</b><br><span class="k">Tanggal terbit: ' + esc_(Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd')) + '</span></div></div>' +
+    '<table class="hd"><tr><td><img src="' + logoNota_() + '" width="190" alt=""><div><b>' + esc_(cfg.nama_usaha) + '</b></div><div class="k">' + esc_(cfg.alamat) + '<br>' + esc_(cfg.telepon) + '</div></td>' +
+    '<td style="text-align:right"><h1>NOTA</h1><b>' + esc_(r.nota_no) + '</b><br><span class="k">Tanggal terbit: ' + esc_(Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd')) + '</span></td></tr></table>' +
     '<table><tr><th style="width:130px">Klien</th><td>' + esc_(r.klien || '-') + '</td></tr>' +
     '<tr><th>Acara</th><td>' + esc_(r.judul) + ' <span class="k">(' + esc_(JENIS[jenis].label) + ')</span></td></tr>' +
     (r.detail ? '<tr><th>' + esc_(JENIS[jenis].detail_label) + '</th><td>' + esc_(r.detail) + '</td></tr>' : '') +
@@ -59,7 +58,7 @@ function notaHtml_(r, jenis) {
     '<div class="tot">TOTAL: ' + esc_(rupiah_(r.harga)) + '</div>' +
     (r.catatan ? '<p class="k">Catatan: ' + esc_(r.catatan) + '</p>' : '') +
     '<p>' + esc_(cfg.catatan_nota) + '</p>' +
-    '<div class="tt"><div>Hormat kami<div class="gr">' + esc_(cfg.nama_usaha) + '</div></div><div>Penerima<div class="gr">' + esc_(r.klien || '') + '</div></div></div>' +
+    '<table class="tt"><tr><td>Hormat kami<div class="gr">' + esc_(cfg.nama_usaha) + '</div></td><td class="sela"></td><td>Penerima<div class="gr">' + (esc_(r.klien) || '&nbsp;') + '</div></td></tr></table>' +
     '</body></html>';
 }
 

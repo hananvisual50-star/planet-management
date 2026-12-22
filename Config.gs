@@ -31,10 +31,10 @@ var JADWAL_STATUS = ['pasti', 'tentatif', 'batal'];
  * role = peran editor yang boleh mengelola jenis ini (admin selalu boleh).
  */
 var JENIS = {
-  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#7c3aed', role: 'editor_orkes', prefix: 'JO', detail_label: 'Formasi / paket', detail_wajib: false, pakai_alat: true },
-  vl:     { sheet: 'jadwal_vl',      label: 'VL / Videotron', warna: '#2563eb', role: 'editor_vl',    prefix: 'JV', detail_label: 'Ukuran layar / paket', detail_wajib: false, pakai_alat: true },
+  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Formasi / paket', detail_wajib: false, pakai_alat: true },
+  vl:     { sheet: 'jadwal_vl',      label: 'VL / Videotron', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Ukuran layar / paket', detail_wajib: false, pakai_alat: true },
   rental: { sheet: 'rental_jadwal',  label: 'Sewa Alat',      warna: '#15803d', role: 'editor_vl',    prefix: 'JR', detail_label: 'Keterangan paket', detail_wajib: false, pakai_alat: true },
-  talent: { sheet: 'booking_talent', label: 'Booking Talent', warna: '#c2410c', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama talent', detail_wajib: true, pakai_alat: false }
+  talent: { sheet: 'booking_talent', label: 'Booking Talent', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama talent', detail_wajib: true, pakai_alat: false }
 };
 
 var KOLOM_JADWAL = [

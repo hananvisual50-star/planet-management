@@ -11,6 +11,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Nota.gs` nomor nota PP/YYYY/MM/0001, nota HTML/PDF, foto nota (Drive)
 - `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
+- `logo.html` logo utama + vendor (base64 WebP, `window.LOGO`), `Logo.gs` logo PNG untuk nota. Gambar sumber di `aset/logo/`. Logo vendor wajib di latar gelap (sebagian berwarna putih).
 - `preview/` server preview lokal (BUKAN bagian aplikasi; tidak ikut di-push ke Apps Script)
 
 ## Cara menjalankan preview (tanpa deploy)
