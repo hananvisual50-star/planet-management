@@ -45,6 +45,13 @@ function rute_() {
 
   pembagianSimpan: { fn: aksiPembagianSimpan, roles: ['admin', 'editor_orkes'] },
 
+  tabelOrkes:     { fn: aksiTabelOrkes, roles: ['admin', 'editor_orkes'] },
+  artisTabel:     { fn: aksiArtisTabel, roles: ['admin', 'editor_orkes'] },
+  artisTambah:    { fn: aksiArtisTambah, roles: ['admin', 'editor_orkes'] },
+  artisUbah:      { fn: aksiArtisUbah, roles: ['admin', 'editor_orkes'] },
+  artisHapus:     { fn: aksiArtisHapus, roles: ['admin', 'editor_orkes'] },
+  bookingSimpan:  { fn: aksiBookingSimpan, roles: ['admin', 'editor_orkes'] },
+
   tagihanList:    { fn: aksiTagihanList, roles: EDITOR },
   rekap:          { fn: aksiRekap, roles: EDITOR },
   tagihan:        { fn: aksiTagihan, roles: EDITOR },
@@ -64,6 +71,7 @@ function rute_() {
   vjSimpan:       { fn: aksiVjSimpan, roles: ADMIN },
 
   untungList:     { fn: aksiUntungList, roles: ADMIN },
+  biayaList:      { fn: aksiBiayaList, roles: ADMIN },
   biayaTambah:    { fn: aksiBiayaTambah, roles: ADMIN },
   biayaHapus:     { fn: aksiBiayaHapus, roles: ADMIN },
 

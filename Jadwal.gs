@@ -232,6 +232,7 @@ function aksiJadwalList(user, p) {
 function aksiSaran() {
   var s = { artis: {}, klien: {}, lokasi: {} }, hp = {};
   TUGAS.forEach(function (k) { s[k] = {}; });
+  bacaTabel('artis').forEach(function (a) { if (a.aktif === 1) s[a.peran === 'Pemain' ? 'pemain' : 'artis'][a.nama] = 1; });
   semuaJadwal_().forEach(function (r) {
     if (r.klien) s.klien[r.klien] = 1;
     if (r.klien && r.hp) hp[r.klien] = r.hp;
@@ -290,9 +291,11 @@ function cariBentrok_(jenis, baru, idAbaikan, cekAcara) {
     if (cekAcara && jenis === r._jenis && (jenis === 'orkes' || jenis === 'vl')) {
       peringatan.push({ tipe: 'acara', pesan: 'Sudah ada jadwal di waktu yang sama: ' + ket + '.' });
     }
-    if (jenis === 'orkes' && r._jenis === 'orkes' && terisi_(baru.teknis.pemain) &&
-        String(parseJson_(r.teknis, {}).pemain || '').toLowerCase() === baru.teknis.pemain.toLowerCase()) {
-      peringatan.push({ tipe: 'pemain', pesan: 'Pemain ' + baru.teknis.pemain + ' sudah main di ' + ket + '.' });
+    if (jenis === 'orkes' && r._jenis === 'orkes') {
+      var t = parseJson_(r.teknis, {});
+      Object.keys(TUGAS_BENTROK).forEach(function (k) {
+        if (terisi_(baru.teknis[k]) && samaNama_(t[k], baru.teknis[k])) peringatan.push({ tipe: k, pesan: TUGAS_BENTROK[k] + ' ' + baru.teknis[k] + (k === 'pemain' ? ' sudah main di ' : ' sudah dipakai di ') + ket + '.' });
+      });
     }
     crewArr_(r.crew).forEach(function (c) {
       if (crewBaru[c.toLowerCase()]) peringatan.push({ tipe: 'crew', pesan: 'Kru ' + crewBaru[c.toLowerCase()] + ' sudah bertugas di ' + ket + '.' });
@@ -319,10 +322,10 @@ function cariBentrok_(jenis, baru, idAbaikan, cekAcara) {
 // Jadwal Videotron & Lighting dan Artis bisa "menempel" ke satu orkes (kolom sumber = id orkes).
 // Tanggal, waktu, dan lokasinya selalu disalin dari orkes tersebut.
 
-/** Isian pembagian dianggap kosong bila "-" atau "x" (kebiasaan di web lama). */
+/** Isian pembagian dianggap kosong bila "-" atau "x" (tidak dipakai), dan "?" (belum tahu). */
 function terisi_(v) {
   var s = String(v === undefined || v === null ? '' : v).trim().toLowerCase();
-  return s !== '' && s !== '-' && s !== 'x';
+  return s !== '' && s !== '-' && s !== 'x' && s !== '?';
 }
 
 function tglIndo_(s) {
@@ -351,7 +354,7 @@ function cekBolehHapus_(r) {
   if (petaBayar_()[r.id]) {
     throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan pembayaran. Hapus dulu pembayarannya, atau ubah statusnya menjadi batal.');
   }
-  if (cariId('biaya', 'jadwal_id', r.id)) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan biaya. Hubungi admin untuk menghapus biayanya dulu, atau ubah statusnya menjadi batal.');
+  if (bacaTabel('biaya').some(function (b) { return b.jadwal_id === r.id && b.jumlah > 0; })) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan biaya. Hubungi admin untuk menghapus biayanya dulu, atau ubah statusnya menjadi batal.');
   var g = cariId('gaji_vj', 'jadwal_id', r.id);
   if (g && g.dibayar_tgl) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan gaji VJ yang dibayar. Hubungi admin, atau ubah statusnya menjadi batal.');
 }
@@ -385,19 +388,22 @@ function bentrokArtisIkut_(o) {
 }
 
 /**
- * p = { id, data: {pemain, panggung, ...}, paksa? }. Simpan pembagian tugas satu orkes.
+ * p = { id, data: {pemain, panggung, ...}, ongkos: {pemain: 5000000, ...}, paksa? }. Simpan pembagian tugas satu orkes.
+ * ongkos (hanya admin) dicatat di tab biaya, jadi ikut mengurangi untung bersih.
  * LED/lighting terisi -> jadwal Videotron & Lighting dibuat/diperbarui; dikosongkan -> dihapus.
  * Isian yang sudah dilengkapi tim videotron (ukuran, genset, rigging, dst.) tidak ditimpa.
  */
 function aksiPembagianSimpan(user, p) {
   var d = p.data && typeof p.data === 'object' ? p.data : {}, tugas = {};
-  TUGAS.forEach(function (k) { tugas[k] = teks_(d[k], 'Isian ' + k, 100, false); });
+  TUGAS.forEach(function (k) { tugas[k] = teks_(d[k], 'Isian ' + LABEL_TUGAS[k], 100, false); });
+  var ongkos = p.ongkos && typeof p.ongkos === 'object' ? bersihkanOngkos_(user, p.ongkos) : null;
 
   var hasil = denganKunci(function () {
     var o = ambilJadwal_('orkes', p.id);
     var lama = parseJson_(o.teknis, {});
-    var cek = ikutOrkes_({ status: o.status, crew: [], alat: [], teknis: tugas, detail: '' }, o);
-    var bentrok = String(lama.pemain || '').toLowerCase() === tugas.pemain.toLowerCase() ? [] : cariBentrok_('orkes', cek, o.id, false);
+    var berubah = {}; // hanya nama yang baru diganti yang diperiksa bentroknya
+    Object.keys(TUGAS_BENTROK).forEach(function (k) { if (!samaNama_(lama[k], tugas[k])) berubah[k] = tugas[k]; });
+    var bentrok = Object.keys(berubah).length ? cariBentrok_('orkes', ikutOrkes_({ status: o.status, crew: [], alat: [], teknis: berubah, detail: '' }, o), o.id, false) : [];
     if (bentrok.length && p.paksa !== true) return { tersimpan: false, bentrok: bentrok };
 
     var adaLed = terisi_(tugas.led), adaLampu = terisi_(tugas.lighting), anak = anakOrkes_('vl', o.id);
@@ -421,6 +427,7 @@ function aksiPembagianSimpan(user, p) {
     o.teknis = JSON.stringify(tugas);
     o.diubah = sekarang_();
     ubahBaris(JENIS.orkes.sheet, o._baris, o);
+    if (ongkos) simpanOngkos_(user, o.id, ongkos);
     return { tersimpan: true, bentrok: bentrok, videotron: adaLed || adaLampu, judul: o.judul, id: o.id };
   });
   if (hasil.tersimpan) catatLog(user.username, 'pembagian_tugas', JENIS.orkes.sheet, hasil.id, 'Pembagian tugas: ' + hasil.judul);
@@ -506,7 +513,7 @@ function aksiJadwalHapus(user, p) {
     }
     var semua = [r].concat(anak);
     semua.forEach(cekBolehHapus_);
-    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); hapusGaji_(x.id); });
+    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); hapusGaji_(x.id); hapusBiaya_(x.id); });
     return semua;
   });
   dihapus.forEach(function (x) {

@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 6,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 7,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
@@ -31,6 +31,7 @@ var JADWAL_STATUS = ['pasti', 'tentatif', 'batal'];
 var WAKTU = { PAGI: ['08:00', '12:00'], SIANG: ['13:00', '17:00'], MALAM: ['19:00', '23:00'] };
 
 /** Pembagian tugas orkes (disimpan di kolom "teknis" jadwal orkes). */
+var LABEL_TUGAS = { pemain: 'Pemain', panggung: 'Rigging', sound: 'Sound', lighting: 'Lighting', pagar: 'Pagar', drum: 'Drum', shooting: 'Shooting', led: 'LED' };
 var TUGAS = ['pemain', 'panggung', 'sound', 'lighting', 'pagar', 'drum', 'shooting', 'led'];
 
 /** Isian kebutuhan Videotron & Lighting (kolom "teknis" jadwal vl). ya = pilihan ya/tidak, teks = isian bebas. */
@@ -77,7 +78,10 @@ var SCHEMA = {
   pembayaran: ['id', 'jenis', 'jadwal_id', 'kwitansi_no', 'tanggal', 'jumlah', 'untuk', 'terima_dari', 'alamat', 'kop', 'keterangan', 'dibuat_oleh', 'dibuat'],
   vj: ['id', 'nama', 'hp', 'luar', 'aktif'],
   gaji_vj: ['id', 'jadwal_id', 'vj', 'gaji', 'dibayar_tgl', 'catatan', 'dibuat_oleh', 'dibuat', 'diubah'],
-  biaya: ['id', 'jadwal_id', 'nama', 'jumlah', 'dibuat_oleh', 'dibuat'],
+  // tugas = ongkos untuk satu tugas di pembagian orkes (pemain, shooting, ...); kosong = biaya yang diketik bebas
+  biaya: ['id', 'jadwal_id', 'nama', 'jumlah', 'dibuat_oleh', 'dibuat', 'tugas'],
+  artis: ['id', 'nama', 'peran', 'aktif'],
+  booking_artis: ['id', 'artis_id', 'bulan', 'hari', 'diubah_oleh', 'diubah'],
   counters: ['kunci', 'nilai'],
   app_config: ['kunci', 'isi'],
   activity_log: ['waktu', 'pengguna', 'aksi', 'tabel', 'id_data', 'ringkas']
