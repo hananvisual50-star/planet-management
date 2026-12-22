@@ -21,7 +21,31 @@ function tglStr(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
 function hariIni() { var d = new Date(); return tglStr(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
 function fmtTgl(s) { var p = s.split('-'); return +p[2] + ' ' + BULAN[+p[1] - 1] + ' ' + p[0]; }
 function rp(n) { return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-function simpanTok(t) { memTok = t; try { if (t) localStorage.setItem('pp_token', t); else localStorage.removeItem('pp_token'); } catch (e) {} }
+// ---------- Sambungan ke PWA (folder pwa/) ----------
+var PWA = 'https://hananvisual50-star.github.io';
+/** Situs paling luar yang memuat web ini; null kalau browser tidak memberi tahu. */
+function situsLuar() { var a = location.ancestorOrigins; return a && a.length ? a[a.length - 1] : null; }
+function bolehDimuat() { var a = situsLuar(); return !a || a === PWA || a === location.origin || a === 'https://script.google.com' || /\.googleusercontent\.com$/.test(a); }
+var diPwa = false;
+function kePwa(pesan) { window.top.postMessage(pesan, PWA); }
+/** Tanyakan tanda masuk ke PWA; tanpa jawaban berarti dibuka lewat browser biasa. */
+function sapaPwa() {
+  return new Promise(function (ok) {
+    if (window.top === window || (location.ancestorOrigins && situsLuar() !== PWA)) return ok(null);
+    window.addEventListener('message', function (e) {
+      if (e.origin !== PWA || e.source !== window.top || !e.data || e.data.pp !== 'token') return;
+      diPwa = true; ok(typeof e.data.token === 'string' ? e.data.token : null);
+    });
+    kePwa({ pp: 'siap' }); setTimeout(function () { ok(null); }, 1500);
+  });
+}
+function simpanBerkas(blob, nama) {
+  if (diPwa) return kePwa({ pp: 'berkas', nama: nama, isi: blob });
+  var u = URL.createObjectURL(blob), a = h('a', { href: u, download: nama });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+}
+
+function simpanTok(t) { memTok = t; if (diPwa) kePwa({ pp: 'simpan', token: t }); try { if (t) localStorage.setItem('pp_token', t); else localStorage.removeItem('pp_token'); } catch (e) {} }
 function bacaTok() { try { return localStorage.getItem('pp_token') || memTok; } catch (e) { return memTok; } }
 
 function h(tag, a, kids) {
@@ -785,7 +809,6 @@ function formBayar(ev, lama, selesai) {
 function lihatDokumen(judul, namaFile, kop, gambarkan) {
   var img = h('img', { class: 'lembar', alt: judul }), kanvas = null, pilih = pilihan(KOP, kop, { onchange: muat });
   function perlu(fn) { return function () { if (kanvas) fn(); else toast('Tunggu sebentar, gambarnya belum siap.', true); }; }
-  function unduh(url, nama) { var a = h('a', { href: url, download: nama }); document.body.appendChild(a); a.click(); a.remove(); }
   function muat() {
     kanvas = null;
     gambarkan(pilih.value).then(function (c) { kanvas = c; img.src = c.toDataURL('image/jpeg', 0.92); }).catch(galat);
@@ -796,8 +819,8 @@ function lihatDokumen(judul, namaFile, kop, gambarkan) {
       fr.srcdoc = '<style>@page{margin:8mm}body{margin:0}img{width:100%}</style><img src="' + img.src + '" onload="setTimeout(function(){print()},50)">';
       document.body.appendChild(fr); setTimeout(function () { fr.remove(); }, 120000);
     })),
-    btn('Simpan gambar', '', perlu(function () { unduh(kanvas.toDataURL('image/jpeg', 0.92), namaFile + '.jpg'); })),
-    btn('Simpan PDF', 'pri', perlu(function () { var u = URL.createObjectURL(window.DOK.pdf(kanvas)); unduh(u, namaFile + '.pdf'); setTimeout(function () { URL.revokeObjectURL(u); }, 3000); }))
+    btn('Simpan gambar', '', perlu(function () { simpanBerkas(window.DOK.jpg(kanvas), namaFile + '.jpg'); })),
+    btn('Simpan PDF', 'pri', perlu(function () { simpanBerkas(window.DOK.pdf(kanvas), namaFile + '.pdf'); }))
   ], true);
   muat();
 }
@@ -969,7 +992,11 @@ function tabAtur(box) {
 }
 
 // ---------- Start ----------
-S.token = bacaTok();
-if (S.token) mulai(); else tampilLogin();
+if (!bolehDimuat()) {
+  // Dimuat oleh situs asing: jangan tampilkan apa pun yang bisa ditekan
+  $('app').appendChild(h('p', { class: 'kosong-pesan', text: 'Buka web ini lewat alamat resminya.' }));
+} else {
+  sapaPwa().then(function (t) { S.token = t || bacaTok(); if (S.token) mulai(); else tampilLogin(); });
+}
 })();
 </script>

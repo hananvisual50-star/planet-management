@@ -7,6 +7,8 @@
 function doGet() {
   return HtmlService.createTemplateFromFile('index').evaluate()
     .setTitle('Planet Production')
+    // Perlu supaya bisa dibuka di dalam PWA. Situs lain ditolak oleh pemeriksaan asal di js.html (bagian Start).
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

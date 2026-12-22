@@ -1,0 +1,36 @@
+# Memasang halaman PWA (folder pwa/) ke GitHub Pages.
+# Butuh: Settings -> Pages -> Source "GitHub Actions", dan variabel repo DEPLOYMENT_ID.
+name: Pasang PWA
+on:
+  push:
+    branches: [main]
+    paths: ['pwa/**', '.github/workflows/pwa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pwa
+  cancel-in-progress: false
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isi alamat web
+        env:
+          ID: ${{ vars.DEPLOYMENT_ID }}
+        run: |
+          [[ "$ID" =~ ^AKfyc[A-Za-z0-9_-]+$ ]] || { echo "Variabel DEPLOYMENT_ID belum diisi atau salah"; exit 1; }
+          sed -i "s|__ALAMAT_WEB__|https://script.google.com/macros/s/$ID/exec|" pwa/app.js
+          node --check pwa/app.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pwa
+      - id: pages
+        uses: actions/deploy-pages@v4
