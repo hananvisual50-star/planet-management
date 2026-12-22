@@ -1354,7 +1354,6 @@ function tabAtur(box) {
   box.appendChild(h('div', { class: 'kartu', style: 'max-width:680px;margin-top:16px' }, [h('h2', { text: 'Salinan data' }),
     h('p', { class: 'kecil-teks', style: 'margin:4px 0 14px', text: 'Data disalin otomatis setiap hari ke Google Drive, dan 30 salinan terakhir disimpan. Tekan tombol ini kalau ingin menyalin sekarang juga.' }),
     isiSalinan()]));
-  box.appendChild(kartuImpor());
   box.appendChild(h('div', { class: 'kartu', style: 'max-width:680px;margin-top:16px' }, [h('h2', { text: 'Periksa sistem' }),
     h('p', { class: 'kecil-teks', style: 'margin:4px 0 14px', text: 'Mencoba simpan jadwal, invoice, kwitansi, foto, dan gaji VJ memakai data sementara. Data usaha Anda tidak berubah. Bisa memakan waktu sekitar satu menit.' }),
     btn('Periksa sekarang', '', function () {
@@ -1365,34 +1364,6 @@ function tabAtur(box) {
         }));
       }).catch(galat);
     })]));
-}
-
-/** Masukkan banyak jadwal dari catatan lama: pilih berkas atau tempel, periksa, baru simpan. */
-function kartuImpor() {
-  var teks = h('textarea', { rows: 6, spellcheck: 'false', placeholder: 'Tempel daftar jadwal di sini' });
-  var berkas = h('input', { type: 'file', accept: '.txt,text/plain', 'aria-label': 'Pilih berkas daftar jadwal', onchange: function () {
-    var f = berkas.files[0]; if (!f) return;
-    var fr = new FileReader(); fr.onload = function () { teks.value = String(fr.result); }; fr.readAsText(f);
-  } });
-  function periksa() {
-    api('imporPeriksa', { teks: teks.value }).then(function (d) {
-      var isi = [h('p', { text: d.terbaca + ' jadwal terbaca. ' + d.baru + ' akan dimasukkan' + (d.sudahAda ? ', ' + d.sudahAda + ' sudah ada sehingga dilewati' : '') + '.' }),
-        h('p', { class: 'kecil-teks', style: 'margin-top:6px', text: Object.keys(d.jumlah).map(function (j) { return S.jenis[j].label + ': ' + d.jumlah[j]; }).join(', ') })];
-      if (d.jumlahSalah) isi.push(h('div', { class: 'peringatan' }, [h('p', { text: d.jumlahSalah + ' baris salah. Perbaiki dulu:' }), h('ul', null, d.salah.map(function (x) { return h('li', { text: x }); }))]));
-      var m = modal('Hasil periksa', isi, [btn('Kembali', '', function () { m.tutup(); }), d.jumlahSalah || !d.baru ? null : btn('Masukkan ' + d.baru + ' jadwal', 'pri', function () {
-        m.tutup();
-        api('imporSimpan', { teks: teks.value }).then(function (r) { teks.value = ''; berkas.value = ''; toast(r.jumlah + ' jadwal sudah dimasukkan.'); }).catch(galat);
-      })].filter(Boolean), false, true);
-    }).catch(galat);
-  }
-  return h('div', { class: 'kartu', style: 'max-width:680px;margin-top:16px' }, [h('h2', { text: 'Masukkan jadwal dari catatan lama' }),
-    h('p', { class: 'kecil-teks', style: 'margin:4px 0 12px', text: 'Pilih berkas daftarnya, lalu tekan Periksa. Tidak ada yang disimpan sebelum Anda menyetujui hasilnya. Jadwal yang sudah ada tidak akan dobel.' }),
-    berkas, h('div', { style: 'margin-top:10px' }, [teks]),
-    h('div', { class: 'baris-btn' }, [btn('Periksa', 'pri', periksa), btn('Batalkan yang sudah dimasukkan', '', function () {
-      konfirmasi('Hapus semua jadwal dari catatan lama yang belum Anda ubah? Yang sudah diubah, sudah ada pembayaran, atau sudah ada gaji VJ tidak ikut dihapus.', 'Hapus', function () {
-        api('imporBatal').then(function (r) { toast(r.jumlah + ' jadwal dihapus.'); }).catch(galat);
-      }, true);
-    })])]);
 }
 
 function fmtWaktu(s) { return fmtTgl(s.slice(0, 10)) + ' pukul ' + s.slice(11); }

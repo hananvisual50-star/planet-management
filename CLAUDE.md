@@ -10,7 +10,6 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
-- `Impor.gs` memasukkan banyak jadwal dari daftar teks (Pengaturan). Daftar berisi data pelanggan disimpan di `impor/` (tidak ikut git)
 - `Uji.gs` "Periksa sistem": uji semua alur di Google asli memakai Spreadsheet sementara (`_ssCache` dialihkan lalu dikembalikan). Tambahkan langkah di sini kalau menambah fitur
 - `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
@@ -33,7 +32,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 2. **Satu pintu `api()`**: aksi baru wajib didaftarkan di `rute_()` (`Main.gs`) dengan `roles` yang benar. Cek sesi + peran + **validasi input di server** (`teks_`, `tanggal_`, `jam_`, `angka_`, dst.). Jangan percaya frontend.
 3. **Jangan kirim `hash`/`salt` ke frontend.** Crew tidak boleh melihat `harga` dan `hp` (nomor WhatsApp pemesan).
 4. **Frontend anti-XSS**: sisipkan teks dari server hanya lewat `textContent`/helper `h()`, jangan `innerHTML` dengan data. Di server (nota HTML) selalu `esc_()`.
-5. **Penulisan Sheets di dalam `denganKunci()`**, jangan disarangkan (kunci tidak reentrant).
+5. **Penulisan Sheets di dalam `denganKunci()`**, jangan disarangkan (kunci tidak reentrant). Pakai `tambahBaris`/`ubahBaris`, jangan `appendRow` untuk data pengguna (teks `08/09` jadi tanggal, `=...` jadi rumus).
 6. **Urutan muat file `.gs` tidak dijamin**: jangan memakai fungsi dari file lain di kode tingkat-atas (top-level); pakai di dalam fungsi.
 7. Return dari `api()` harus JSON polos (tanpa objek `Date`).
 8. Kolom/tab baru di `SCHEMA`: tambahkan kolom HANYA di AKHIR, lalu naikkan `APP.SKEMA`. `pastikanSkema_()` melengkapi Sheet produksi otomatis saat web pertama dibuka. Jangan mengganti nama, menghapus, atau memindah kolom lama.

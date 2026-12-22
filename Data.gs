@@ -89,12 +89,24 @@ function bersihCache_(nama) {
 }
 
 /** Tulis (panggil di dalam denganKunci). */
+/**
+ * Tulis satu baris sebagai teks polos. Jangan memakai appendRow untuk data dari pengguna: appendRow memperlakukan
+ * teks seperti ketikan di Sheets, sehingga "08/09" menjadi tanggal dan "=..." menjadi rumus.
+ */
+function tulisBaris_(sh, nama, n, o) {
+  var kol = SCHEMA[nama];
+  sh.getRange(n, 1, 1, kol.length).setNumberFormats([kol.map(function (k) { return KOLOM_ANGKA[k] ? '0.##' : '@'; })]).setValues([baris_(nama, o)]);
+}
+
+/** Panggil di dalam denganKunci(), supaya dua orang tidak menulis ke baris yang sama. */
 function tambahBaris(nama, o) {
-  tab_(nama).appendRow(baris_(nama, o));
+  var sh = tab_(nama), n = sh.getLastRow() + 1;
+  if (n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 100);
+  tulisBaris_(sh, nama, n, o);
   bersihCache_(nama);
 }
 function ubahBaris(nama, nomorBaris, o) {
-  tab_(nama).getRange(nomorBaris, 1, 1, SCHEMA[nama].length).setValues([baris_(nama, o)]);
+  tulisBaris_(tab_(nama), nama, nomorBaris, o);
   bersihCache_(nama);
 }
 function hapusBaris(nama, nomorBaris) {
@@ -115,7 +127,7 @@ function catatLog(pengguna, aksi, tabel, idData, ringkas) {
   try {
     tab_('activity_log').appendRow([
       sekarang_(), String(pengguna || '-'), String(aksi), String(tabel || ''),
-      String(idData || ''), String(ringkas || '').slice(0, 300)
+      String(idData || ''), String(ringkas || '').slice(0, 300).replace(/^[=+]/, ' $&') // appendRow: jangan sampai menjadi rumus
     ]);
   } catch (e) {
     console.error('Gagal catat log: ' + e);
