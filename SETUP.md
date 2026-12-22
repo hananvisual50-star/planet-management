@@ -15,6 +15,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Keuangan.gs` | Tagihan belum lunas, rekap bulanan, pengingat |
 | `dokumen.html`, `kop_rd.html`, `kop_pv.html` | Gambar kwitansi dan invoice (JPG/PDF) |
 | `GajiVj.gs` | Gaji VJ per acara videotron (hanya admin) |
+| `Untung.gs` | Biaya per acara dan untung bersih |
 | `Uji.gs` | Tombol "Periksa sistem" di Pengaturan |
 | `Backup.gs` | Backup harian otomatis |
 | `Main.gs` | Pintu masuk web app + penjaga izin (`api`) |

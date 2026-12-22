@@ -55,6 +55,12 @@ function aksiPeriksaSistem(user) {
         aksiGajiBayar(user, { ids: [d.vl], tanggal: hariIni_(), total: 250000 });
         aksiGajiBatal(user, { id: d.vl });
       });
+      langkah('Biaya dan untung bersih', function () {
+        var b = aksiBiayaTambah(user, { jadwal_id: d.orkes, nama: 'Solar', jumlah: 100000 });
+        var a = aksiUntungList(user, { bulan: hariIni_().slice(0, 7) }).acara;
+        harus(a.length === 1 && a[0].masuk === 1000000 && a[0].keluar === 350000 && a[0].untung === 650000, 'Hitungan untung bersih salah.');
+        aksiBiayaHapus(user, { id: b.id });
+      });
       langkah('Foto bukti di Google Drive', function () {
         // JPG 1x1 piksel
         var foto = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
