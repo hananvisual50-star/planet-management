@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 6,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 7,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
