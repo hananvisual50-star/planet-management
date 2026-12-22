@@ -19,13 +19,14 @@ function hariArr_(s) { return String(s || '').split(',').map(Number).filter(func
 /** Pemain (grup orkes) dipisah dari artis/MC, supaya nama yang sama tidak tercampur. */
 function kunciOrang_(peran, nama) { return (peran === 'Pemain' ? 'p:' : 'a:') + String(nama).trim().toLowerCase(); }
 
-/** p = { bulan }. Semua orkes yang tidak batal di bulan itu, artisnya, nama yang bentrok, dan (admin saja) biayanya. */
+/** p = { bulan: periode }. Semua orkes yang tidak batal di periode itu, artisnya, nama yang bentrok, dan (admin saja) biayanya. */
 function aksiTabelOrkes(user, p) {
-  var bulan = cekBulan_(p.bulan), awal = bulan + '-01', akhir = bulan + '-' + jumlahHari_(bulan);
+  var bulan = cekPeriode_(p.bulan);
   var semua = semuaJadwal_().filter(function (r) { return r.status !== 'batal'; });
   var orkes = semua.filter(function (r) { return r._jenis === 'orkes'; }), talent = semua.filter(function (r) { return r._jenis === 'talent'; });
   orkes.forEach(function (r) { r._t = parseJson_(r.teknis, {}); });
-  var tampil = orkes.filter(function (r) { return r.tanggal_mulai <= akhir && r.tanggal_selesai >= awal; }).sort(urutWaktu_), ada = {}, bentrok = {};
+  var tampil = orkes.filter(function (r) { return lewatPeriode_(r, bulan); }).sort(urutWaktu_), ada = {}, bentrok = {}, bulanAda = {};
+  orkes.forEach(function (r) { bulanJadwal_(r).forEach(function (b) { bulanAda[b] = 1; }); });
   function tabrakan(a, b) { return a.id !== b.id && tanggalIrisan_(a, b) && jamBertabrakan_(a, b); }
   tampil.forEach(function (o) {
     ada[o.id] = 1;
@@ -38,7 +39,7 @@ function aksiTabelOrkes(user, p) {
     if (talent.some(function (x) { return samaNama_(x.detail, a.detail) && tabrakan(a, x); })) bentrok[a.id] = ['artis'];
   });
   var am = petaAlat_(), bm = petaBayar_(), out = {
-    bulan: bulan, bentrok: bentrok, booking: bookingBulan_(bulan),
+    bulan: bulan, ada: Object.keys(bulanAda).sort(), bentrok: bentrok, booking: bulan.length === 7 ? bookingBulan_(bulan) : [],
     events: tampil.concat(artis).map(function (r) { return keEvent_(r, user, am, bm); })
   };
   if (user.role === 'admin') {
@@ -59,23 +60,55 @@ function bookingBulan_(bulan) {
   });
 }
 
-/** p = { bulan }. Satu baris per orang; hari[tanggal] = { b: 1 kalau dibooking, a: [acara], x: 1 kalau acaranya bentrok }. */
+/** Bulan mana saja yang ada isinya, supaya layar bisa menunjukkan jalan kalau bulan yang dibuka kosong. */
+function bulanJadwal_(r) {
+  var hasil = [], y = +r.tanggal_mulai.slice(0, 4), m = +r.tanggal_mulai.slice(5, 7), akhir = r.tanggal_selesai.slice(0, 7), b;
+  while ((b = y + '-' + ('0' + m).slice(-2)) <= akhir) { hasil.push(b); if (++m > 12) { m = 1; y++; } }
+  return hasil;
+}
+
+/**
+ * p = { bulan: periode }. daftar = satu isi per bulan: { bulan, jumlahHari, orang }. Nama hanya muncul di bulan yang
+ * memakainya: ada acaranya, ada tanda booking, atau sengaja dimasukkan ke bulan itu (baris booking dengan hari kosong).
+ * Periode satu bulan selalu berisi satu bulan itu; periode tahun atau semua hanya bulan yang ada isinya.
+ */
 function aksiArtisTabel(user, p) {
-  var bulan = cekBulan_(p.bulan), n = jumlahHari_(bulan), peta = {}, urut = [];
-  function orang(peran, nama, id, aktif) {
-    var k = kunciOrang_(peran, nama);
-    if (!peta[k]) { peta[k] = { id: id || '', nama: String(nama).trim(), peran: peran, aktif: aktif !== false, hari: {} }; urut.push(peta[k]); }
+  var periode = cekPeriode_(p.bulan), satu = periode.length === 7, per = {}, orang = {};
+  bacaTabel('artis').forEach(function (a) { orang[a.id] = a; });
+  function isi(b) { return per[b] = per[b] || { booking: [], jadwal: [] }; }
+  bacaTabel('booking_artis').forEach(function (b) {
+    var a = orang[b.artis_id], hari = hariArr_(b.hari);
+    if (a && hari.length) isi(b.bulan).booking.push({ a: a, hari: hari });
+  });
+  semuaJadwal_().forEach(function (r) {
+    if (r.status === 'batal') return;
+    var o = null;
+    if (r._jenis === 'talent') o = { peran: r.peran || 'Artis', nama: r.detail };
+    else if (r._jenis === 'orkes') { var t = parseJson_(r.teknis, {}); if (terisi_(t.pemain)) o = { peran: 'Pemain', nama: t.pemain }; }
+    if (o) bulanJadwal_(r).forEach(function (b) { isi(b).jadwal.push({ o: o, r: r }); });
+  });
+  var ada = Object.keys(per).sort(), daftarNama = Object.keys(orang).map(function (id) { return orang[id]; });
+  return {
+    bulan: periode, ada: ada,
+    daftar: (satu ? [periode] : ada.filter(function (b) { return diPeriode_(b, periode); })).map(function (b) { return artisBulan_(b, isi(b), daftarNama); }),
+    nama: daftarNama.filter(function (a) { return a.aktif === 1; }).map(function (a) { return { id: a.id, nama: a.nama, peran: a.peran }; })
+      .sort(function (a, b) { return a.nama.localeCompare(b.nama); })
+  };
+}
+
+/** Satu baris per orang; hari[tanggal] = { b: 1 kalau dibooking, a: [acara], x: 1 kalau acaranya bentrok }. */
+function artisBulan_(bulan, isi, daftarNama) {
+  var n = jumlahHari_(bulan), peta = {}, urut = [], terdaftar = {};
+  daftarNama.forEach(function (a) { if (a.aktif === 1) terdaftar[kunciOrang_(a.peran, a.nama)] = a; });
+  function orang(peran, nama) {
+    var k = kunciOrang_(peran, nama), a = terdaftar[k];
+    if (!peta[k]) { peta[k] = { id: a ? a.id : '', nama: a ? a.nama : String(nama).trim(), peran: a ? a.peran : peran, hari: {} }; urut.push(peta[k]); }
     return peta[k];
   }
   function kotak(o, h) { return o.hari[h] = o.hari[h] || {}; }
-  bacaTabel('artis').forEach(function (a) { orang(a.peran, a.nama, a.id, a.aktif === 1); });
-  bookingBulan_(bulan).forEach(function (b) { b.hari.forEach(function (h) { kotak(orang(b.peran, b.nama), h).b = 1; }); });
-  semuaJadwal_().forEach(function (r) {
-    if (r.status === 'batal' || r.tanggal_mulai > bulan + '-31' || r.tanggal_selesai < bulan + '-01') return;
-    var o = null;
-    if (r._jenis === 'talent') o = orang(r.peran || 'Artis', r.detail);
-    else if (r._jenis === 'orkes') { var t = parseJson_(r.teknis, {}); if (terisi_(t.pemain)) o = orang('Pemain', t.pemain); }
-    if (!o) return;
+  isi.booking.forEach(function (b) { var o = orang(b.a.peran, b.a.nama); b.hari.forEach(function (h) { kotak(o, h).b = 1; }); });
+  isi.jadwal.forEach(function (j) {
+    var o = orang(j.o.peran, j.o.nama), r = j.r;
     for (var h = 1; h <= n; h++) {
       var tgl = bulan + '-' + ('0' + h).slice(-2);
       if (r.tanggal_mulai > tgl || r.tanggal_selesai < tgl) continue;
@@ -85,12 +118,7 @@ function aksiArtisTabel(user, p) {
     }
   });
   urut.forEach(function (o) { Object.keys(o.hari).forEach(function (h) { (o.hari[h].a || []).forEach(function (x) { delete x._r; }); }); });
-  return {
-    bulan: bulan, jumlahHari: n,
-    orang: urut.filter(function (o) { return o.aktif || Object.keys(o.hari).length; }).sort(function (a, b) {
-      return PERAN_TABEL.indexOf(a.peran) - PERAN_TABEL.indexOf(b.peran) || a.nama.localeCompare(b.nama);
-    })
-  };
+  return { bulan: bulan, jumlahHari: n, orang: urut.sort(function (a, b) { return PERAN_TABEL.indexOf(a.peran) - PERAN_TABEL.indexOf(b.peran) || a.nama.localeCompare(b.nama); }) };
 }
 
 function peranTabel_(v) {
@@ -108,7 +136,7 @@ function pastikanOrang_(peran, nama) {
   return { id: id, baru: true };
 }
 
-/** p = { peran, nama: [..] }. Mendaftarkan banyak nama sekaligus; yang sudah ada dilewati. */
+/** p = { peran, nama: [..], bulan }. Mendaftarkan banyak nama sekaligus dan memasukkannya ke tabel bulan itu; yang sudah ada dilewati. */
 function aksiArtisTambah(user, p) {
   var peran = peranTabel_(p.peran), sudah = {}, nama = [], baru = 0;
   if (!Array.isArray(p.nama) || p.nama.length > 100) throw new AppError('Maksimal 100 nama sekaligus.');
@@ -153,7 +181,7 @@ function aksiArtisHapus(user, p) {
     if (!a) throw new AppError('Nama tidak ditemukan.');
     if (bacaTabel('booking_artis').some(function (b) {
       return b.artis_id === a.id && hariArr_(b.hari).some(function (h) { return b.bulan + '-' + ('0' + h).slice(-2) >= ini; });
-    })) throw new AppError(a.nama + ' masih punya tanggal booking. Hapus tandanya dulu di tabel.');
+    })) throw new AppError(a.nama + ' masih punya tanggal booking. Hapus tanggalnya dulu.');
     a.aktif = 0;
     ubahBaris('artis', a._baris, a);
     return a.nama;

@@ -68,8 +68,12 @@ function aksiPeriksaSistem(user) {
         harus(t.events.length === 1 && t.biaya[d.orkes][0].jumlah === 300000, 'Ongkos di tabel orkes salah.');
         aksiPembagianSimpan(user, { id: d.orkes, paksa: true, data: { pemain: 'Uji', led: 'Uji' }, ongkos: { pemain: '' } });
         aksiBookingSimpan(user, { bulan: bln, ubah: [{ nama: 'Uji Artis', peran: 'Artis', hari: 1, isi: true }, { nama: 'Uji Artis', peran: 'Artis', hari: 2, isi: true }] });
-        var o = aksiArtisTabel(user, { bulan: bln }).orang.filter(function (x) { return x.nama === 'Uji Artis'; })[0];
+        var o = aksiArtisTabel(user, { bulan: bln }).daftar[0].orang.filter(function (x) { return x.nama === 'Uji Artis'; })[0], y = +bln.slice(0, 4) + 1;
         harus(o && o.hari[1].b === 1 && o.hari[2].b === 1, 'Booking artis tidak tersimpan benar.');
+        harus(!aksiArtisTabel(user, { bulan: y + '-01' }).daftar[0].orang.length, 'Nama artis ikut muncul di bulan lain.');
+        harus(aksiArtisTabel(user, { bulan: '' }).daftar.length === 1 && aksiTabelOrkes(user, { bulan: bln.slice(0, 4) }).events.length === 1, 'Tampilan semua bulan salah.');
+        aksiBookingSimpan(user, { bulan: bln, ubah: Object.keys(o.hari).map(function (h) { return { nama: 'Uji Artis', peran: 'Artis', hari: +h, isi: false }; }) });
+        harus(!aksiArtisTabel(user, { bulan: bln }).daftar[0].orang.some(function (x) { return x.nama === 'Uji Artis'; }), 'Artis tidak keluar dari bulan itu.');
       });
       langkah('Foto bukti di Google Drive', function () {
         // JPG 1x1 piksel

@@ -8,8 +8,7 @@
  */
 
 function aksiUntungList(user, p) {
-  var bulan = String(p.bulan || '');
-  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(bulan)) throw new AppError('Bulan tidak valid.');
+  var bulan = cekPeriode_(p.bulan);
   var semua = semuaJadwal_(), bayar = petaBayar_(), gaji = petaGaji_(), anak = {}, biaya = {}, nama = {};
   semua.forEach(function (r) { if (r.sumber) (anak[r.sumber] = anak[r.sumber] || []).push(r); });
   bacaTabel('biaya').forEach(function (b) {
@@ -18,7 +17,7 @@ function aksiUntungList(user, p) {
   });
   return {
     bulan: bulan,
-    acara: semua.filter(function (r) { return !r.sumber && r.tanggal_mulai.slice(0, 7) === bulan; }).sort(urutWaktu_)
+    acara: semua.filter(function (r) { return !r.sumber && diPeriode_(r.tanggal_mulai, bulan); }).sort(urutWaktu_)
       .map(function (r) { return hitungUntung_(r, anak[r.id] || [], bayar, gaji, biaya[r.id] || []); })
       .filter(function (a) { return a.status !== 'batal' || a.masuk || a.keluar; }),
     nama: Object.keys(nama).sort().map(function (k) { return nama[k]; })

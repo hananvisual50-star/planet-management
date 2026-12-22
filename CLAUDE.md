@@ -60,6 +60,8 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Ongkos tugas orkes (pemain, shooting, rigging, ...) disimpan di tab `biaya` dengan kolom `tugas`, satu baris per tugas, hanya admin. Ongkos 0 = memang tidak bayar; kosong = belum diisi (ditandai di untung bersih untuk pemain, shooting, rigging).
 - Isian pembagian: `X` atau `-` = tidak dipakai, kosong atau `?` = belum diisi. Bentrok nama dicek untuk pemain, sound, shooting, dan artis saja; vendor lain punya beberapa set.
 - Booking artis (`booking_artis`) hanya tanda di tabel: tidak masuk kalender, tidak dihitung uangnya, tidak dianggap bentrok.
+- Artis & MC tampil per nama (bukan tabel). Nama hanya muncul di bulan yang ada booking atau acaranya; di "Semua" tampil semua nama. Tanggal booking diubah lewat kalender kecil di jendela nama.
+- Pilihan bulan (`pilihBulan`, `cekPeriode_`): tombol Bulan / Tahun / Semua di samping kalender, bukan di dalamnya. `YYYY-MM` satu bulan, `YYYY` satu tahun, kosong = semua.
 - Gaji VJ: satu VJ per acara videotron, besarnya bisa beda tiap acara, dibayar per acara atau sekaligus sebulan. Sengaja terpisah dari menu Keuangan dan tidak dikirim bersama data jadwal.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
