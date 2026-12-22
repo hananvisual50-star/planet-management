@@ -351,6 +351,8 @@ function cekBolehHapus_(r) {
   if (petaBayar_()[r.id]) {
     throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan pembayaran. Hapus dulu pembayarannya, atau ubah statusnya menjadi batal.');
   }
+  var g = cariId('gaji_vj', 'jadwal_id', r.id);
+  if (g && g.dibayar_tgl) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan gaji VJ yang dibayar. Hubungi admin, atau ubah statusnya menjadi batal.');
 }
 
 /** Samakan jadwal videotron & artis setelah orkes diubah. Di dalam kunci. */
@@ -400,7 +402,7 @@ function aksiPembagianSimpan(user, p) {
     var adaLed = terisi_(tugas.led), adaLampu = terisi_(tugas.lighting), anak = anakOrkes_('vl', o.id);
     if (!adaLed && !adaLampu) {
       anak.forEach(cekBolehHapus_);
-      anak.forEach(function (r) { hapusBaris(JENIS.vl.sheet, r._baris); });
+      anak.forEach(function (r) { hapusBaris(JENIS.vl.sheet, r._baris); hapusGaji_(r.id); });
     } else {
       var r = anak[0] || {
         id: idBaru(JENIS.vl.prefix), klien: '', crew: '', alat: '[]', harga: 0, catatan: '', nota_no: '', nota_foto: '[]',
@@ -499,7 +501,7 @@ function aksiJadwalHapus(user, p) {
     }
     var semua = [r].concat(anak);
     semua.forEach(cekBolehHapus_);
-    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); });
+    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); hapusGaji_(x.id); });
     return semua;
   });
   dihapus.forEach(function (x) {

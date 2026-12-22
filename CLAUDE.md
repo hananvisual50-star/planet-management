@@ -10,6 +10,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
+- `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, menu sendiri, hanya admin)
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` backup harian, `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
@@ -50,6 +51,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Jadwal yang punya pembayaran tidak bisa dihapus.
 - Rekap bulanan: uang masuk menurut tanggal bayar; acara, harga, dan sisa menurut tanggal acara. Acara batal tidak ditagih.
 - Harga di jadwal Artis & MC adalah uang KELUAR (bayaran ke artis, `JENIS.talent.biaya`): tidak ditagih, tidak dihitung uang masuk, tanpa invoice/kwitansi.
+- Gaji VJ: satu VJ per acara videotron, besarnya bisa beda tiap acara, dibayar per acara atau sekaligus sebulan. Sengaja terpisah dari menu Keuangan dan tidak dikirim bersama data jadwal.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
 - Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").

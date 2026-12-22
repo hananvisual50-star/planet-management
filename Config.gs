@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 3,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 4,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
@@ -75,6 +75,7 @@ var SCHEMA = {
   rental_jadwal: KOLOM_JADWAL,
   booking_talent: KOLOM_JADWAL,
   pembayaran: ['id', 'jenis', 'jadwal_id', 'kwitansi_no', 'tanggal', 'jumlah', 'untuk', 'terima_dari', 'alamat', 'kop', 'keterangan', 'dibuat_oleh', 'dibuat'],
+  gaji_vj: ['id', 'jadwal_id', 'vj', 'gaji', 'dibayar_tgl', 'catatan', 'dibuat_oleh', 'dibuat', 'diubah'],
   counters: ['kunci', 'nilai'],
   app_config: ['kunci', 'isi'],
   activity_log: ['waktu', 'pengguna', 'aksi', 'tabel', 'id_data', 'ringkas']
@@ -82,7 +83,7 @@ var SCHEMA = {
 
 /** Kolom bertipe angka. Kolom lain diformat teks ('@') supaya tanggal/jam tidak diubah Sheets. */
 var KOLOM_ANGKA = {
-  jumlah: 1, harga: 1, nilai: 1, cabut_ms: 1, dibuat_ms: 1, kadaluarsa_ms: 1,
+  jumlah: 1, harga: 1, gaji: 1, nilai: 1, cabut_ms: 1, dibuat_ms: 1, kadaluarsa_ms: 1,
   wajib_ganti: 1, aktif: 1
 };
 
