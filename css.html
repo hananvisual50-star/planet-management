@@ -106,6 +106,81 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 5px}
 .untung .rugi{color:var(--bahaya)}
 .total-gaji{margin-top:10px;font-size:18px}
 
+/* Tabel orkes dan tabel booking: digulir di dalam kotaknya, judul dan kolom pertama tetap terlihat */
+.pilih-bulan{display:flex;gap:6px}
+.pilih-bulan .isian-tgl{width:236px}
+.tabel-besar{overflow:auto;max-height:calc(100vh - 190px);min-height:260px;background:#fff;border:1px solid var(--garis);border-radius:var(--r);box-shadow:var(--bayang)}
+.tabel-besar table{border-collapse:separate;border-spacing:0;font-size:14px}
+.tabel-besar th,.tabel-besar td{padding:0;border-right:1px solid var(--garis);border-bottom:1px solid var(--garis);background:#fff;text-align:left;vertical-align:top;height:1px}
+.tabel-besar thead th{position:sticky;top:0;z-index:2;background:#f3f1f6;padding:9px 10px;font-size:13px;white-space:nowrap}
+.tabel-besar tr > th:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--garis-kuat)}
+.tabel-besar thead tr > th:first-child{z-index:3}
+.tabel-besar button{display:block;width:100%;height:100%;min-height:44px;padding:8px 10px;border:0;background:none;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.tabel-besar button:hover{background:rgba(107,47,160,.08)}
+.tabel-besar button:focus-visible{outline-offset:-3px}
+.tabel-besar small{display:block;font-size:13px;color:var(--redup);font-weight:400}
+.tabel-besar .awas{color:var(--bahaya);font-weight:700}
+.orkes table{width:100%}
+.orkes td{min-width:104px}
+.orkes tbody th{width:210px;min-width:210px}
+.orkes tbody th button{display:grid;grid-template-columns:52px 1fr;gap:8px;font-weight:600}
+.orkes tbody th b{color:var(--utama-tua);white-space:nowrap}
+.orkes td span{display:block}
+.orkes button{overflow-wrap:break-word}
+.tabel-besar .ongkos{white-space:nowrap}
+.orkes .hari-baru > *{border-top:2px solid var(--garis-kuat)}
+.orkes td.belum{background:#fff7e0}
+.orkes td.belum span{color:#8a5a00}
+.orkes td.tanpa span{color:var(--redup)}
+.orkes td.bentrok{background:var(--bahaya-muda)}
+.booking-tabel{width:fit-content;max-width:100%}
+.booking-tabel tbody th button{width:168px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:34px;padding:6px 10px}
+.booking-tabel thead th:not(:first-child){padding:5px 0;text-align:center;min-width:28px}
+.booking-tabel thead small{font-size:12px}
+.booking-tabel thead .libur,.booking-tabel thead .libur small{color:var(--bahaya)}
+.booking-tabel thead .ini{background:var(--utama);color:#fff}
+.booking-tabel thead .ini small{color:#fff}
+.booking-tabel td button{min-height:34px;padding:0;text-align:center;font-weight:700;user-select:none;-webkit-user-select:none}
+.booking-tabel td.booking{background:#dff3e4;color:#17663a}
+.booking-tabel td.pasang{background:#be185d;color:#fff}
+.booking-tabel td.pasang.bentrok{background:var(--bahaya);box-shadow:inset 0 0 0 2px #fff}
+.booking-tabel .kelompok th{background:#f3f1f6;padding:7px 10px;font-size:13px}
+.booking-tabel .kelompok td{background:#f3f1f6}
+.kabar{font-weight:700;color:var(--teks)}
+.bagi-ongkos{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:0 14px}
+.siap .btn{border-color:#8cc9a0;background:#eefaf1}
+.judul-cetak{display:none}
+@media (max-width:760px){
+  .kepala .pilih-bulan{order:9;width:100%}
+  .pilih-bulan .isian-tgl{flex:1;width:auto}
+  .tabel-besar{max-height:calc(100vh - 300px)}
+  .orkes tbody th{width:136px;min-width:136px}
+  .orkes tbody th button{display:block}
+  .orkes tbody th b{display:block}
+  .hanya-pc{display:none}
+  .booking-tabel thead th:not(:first-child){min-width:40px}
+  .booking-tabel td button,.booking-tabel tbody th button{min-height:42px}
+  .booking-tabel tbody th button{width:124px}
+  .bagi-ongkos{grid-template-columns:minmax(0,1fr) 124px;gap:0 10px}
+}
+@media print{
+  @page{size:landscape;margin:8mm}
+  .cetak-tabel .samping,.cetak-tabel .atas-hp,.cetak-tabel .kepala,.cetak-tabel .saklar,.cetak-tabel .kecil-teks,.cetak-tabel .vendor,.cetak-tabel .menu,.cetak-tabel .ongkos,.cetak-tabel .rahasia,.cetak-tabel #toast,.cetak-tabel #spinner{display:none!important}
+  .cetak-tabel .isi{margin:0;padding:0;max-width:none}
+  .cetak-tabel .judul-cetak{display:block;font-size:18px;margin-bottom:8px}
+  .cetak-tabel .tabel-besar{overflow:visible;max-height:none;border:0;box-shadow:none;width:100%}
+  .cetak-tabel .tabel-besar table{width:100%;font-size:11px}
+  .cetak-tabel .tabel-besar *{position:static!important;min-width:0!important;min-height:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cetak-tabel .tabel-besar thead th{padding:4px;font-size:11px;white-space:normal}
+  .cetak-tabel .tabel-besar button{padding:3px 4px;width:100%!important;overflow:visible!important}
+  .cetak-tabel .booking-tabel tbody th button{white-space:nowrap}
+  .cetak-tabel .orkes td.belum span{visibility:hidden}
+  .cetak-tabel .tabel-besar small{font-size:10px}
+  .cetak-tabel .orkes tbody th{width:22%}
+  body.cetak-tabel{background:#fff}
+  .cetak-tabel tr{break-inside:avoid}
+}
+
 /* Kalender */
 .nav-bulan{display:flex;gap:6px}
 .saring{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}

@@ -13,8 +13,8 @@ function aksiUntungList(user, p) {
   var semua = semuaJadwal_(), bayar = petaBayar_(), gaji = petaGaji_(), anak = {}, biaya = {}, nama = {};
   semua.forEach(function (r) { if (r.sumber) (anak[r.sumber] = anak[r.sumber] || []).push(r); });
   bacaTabel('biaya').forEach(function (b) {
-    nama[b.nama.toLowerCase()] = b.nama;
-    (biaya[b.jadwal_id] = biaya[b.jadwal_id] || []).push({ id: b.id, nama: b.nama, jumlah: b.jumlah });
+    if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama;
+    (biaya[b.jadwal_id] = biaya[b.jadwal_id] || []).push(keBiaya_(b));
   });
   return {
     bulan: bulan,
@@ -41,14 +41,59 @@ function hitungUntung_(r, anak, bayar, gaji, biaya) {
       else if (!mati && pakaiVj_(x)) kurang.push('gaji VJ');
     }
   });
+  // Yang biasanya dibayar tetapi ongkosnya belum diisi. Ongkos 0 berarti memang tidak bayar.
+  if (r._jenis === 'orkes' && !batal) {
+    var t = parseJson_(r.teknis, {});
+    ['pemain', 'shooting', 'panggung'].forEach(function (k) {
+      if (terisi_(t[k]) && !biaya.some(function (b) { return b.tugas === k; })) kurang.push('ongkos ' + LABEL_TUGAS[k].toLowerCase());
+    });
+  }
   var keluar = [artis, vj, biaya].reduce(function (n, l) { return l.reduce(function (m, x) { return m + x.jumlah; }, n); }, 0);
   return {
     id: r.id, jenis: r._jenis, judul: bukanArtis ? r.judul : r.detail + ': ' + r.judul, status: r.status,
     tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
     masuk: masuk, sisa: bukanArtis ? Math.max(0, masuk - (bayar[r.id] || 0)) : 0,
-    artis: artis, vj: vj, biaya: biaya, keluar: keluar, untung: masuk - keluar,
+    artis: artis, vj: vj, biaya: biaya.filter(function (b) { return b.jumlah > 0; }), keluar: keluar, untung: masuk - keluar,
     lengkap: kurang.indexOf('harga') < 0, kurang: kurang
   };
+}
+
+function keBiaya_(b) { return { id: b.id, nama: b.nama, jumlah: b.jumlah, tugas: b.tugas }; }
+
+/** p = { jadwal_id }. Biaya satu acara dan nama biaya yang pernah dipakai. */
+function aksiBiayaList(user, p) {
+  var id = String(p.jadwal_id || ''), nama = {};
+  var isi = bacaTabel('biaya').filter(function (b) { if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama; return b.jadwal_id === id; }).map(keBiaya_);
+  return { biaya: isi, nama: Object.keys(nama).sort().map(function (k) { return nama[k]; }) };
+}
+
+/** { pemain: 5000000, shooting: '' } -> angka, atau null kalau dikosongkan. Hanya tugas yang dikirim yang diubah. */
+function bersihkanOngkos_(user, o) {
+  if (user.role !== 'admin') throw new AppError('Ongkos hanya bisa diisi admin.');
+  var h = {};
+  TUGAS.forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(o, k)) return;
+    h[k] = o[k] === '' || o[k] === null || o[k] === undefined ? null : angka_(o[k], 'Ongkos ' + LABEL_TUGAS[k], 0, 1000000000);
+  });
+  return h;
+}
+
+/** Satu baris biaya per tugas. Di dalam kunci. */
+function simpanOngkos_(user, idJadwal, ongkos) {
+  Object.keys(ongkos).forEach(function (k) {
+    var b = bacaTabel('biaya').filter(function (x) { return x.jadwal_id === idJadwal && x.tugas === k; })[0];
+    if (ongkos[k] === null) { if (b) hapusBaris('biaya', b._baris); return; }
+    if (b && b.jumlah === ongkos[k]) return;
+    if (b) { b.jumlah = ongkos[k]; ubahBaris('biaya', b._baris, b); }
+    else tambahBaris('biaya', { id: idBaru('B'), jadwal_id: idJadwal, nama: LABEL_TUGAS[k], jumlah: ongkos[k], dibuat_oleh: user.username, dibuat: sekarang_(), tugas: k });
+    catatLog(user.username, 'isi_ongkos', 'biaya', idJadwal, 'Ongkos ' + LABEL_TUGAS[k] + ' ' + ongkos[k]);
+  });
+}
+
+/** Buang sisa biaya (yang jumlahnya 0) saat jadwalnya dihapus. Di dalam kunci. */
+function hapusBiaya_(idJadwal) {
+  bacaTabel('biaya').filter(function (b) { return b.jadwal_id === idJadwal; }).sort(function (a, b) { return b._baris - a._baris; })
+    .forEach(function (b) { hapusBaris('biaya', b._baris); });
 }
 
 /** p = { jadwal_id, nama, jumlah }. Nama biaya bebas: solar, makan, dan sebagainya. */
@@ -61,7 +106,7 @@ function aksiBiayaTambah(user, p) {
     if (!r) throw new AppError('Jadwal tidak ditemukan.');
     if (r.sumber) throw new AppError('Catat biayanya di jadwal orkesnya.');
     judul = r.judul;
-    d.id = idBaru('B'); d.jadwal_id = r.id; d.dibuat_oleh = user.username; d.dibuat = sekarang_();
+    d.id = idBaru('B'); d.jadwal_id = r.id; d.dibuat_oleh = user.username; d.dibuat = sekarang_(); d.tugas = '';
     tambahBaris('biaya', d);
   });
   catatLog(user.username, 'tambah_biaya', 'biaya', d.id, 'Biaya ' + d.nama + ' ' + d.jumlah + ' untuk ' + judul);
