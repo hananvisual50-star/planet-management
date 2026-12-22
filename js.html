@@ -127,8 +127,11 @@ function artisDi(idOrkes) {
   var r = S.ringkas || {}, ada = {};
   return S.events.concat(r.hariIni || [], r.besok || []).filter(function (x) { return x.jenis === 'talent' && x.sumber === idOrkes && x.status !== 'batal' && !ada[x.id] && (ada[x.id] = true); });
 }
+/** Jadwal yang harganya uang keluar (bayaran artis), bukan tagihan ke pemesan. */
+function biaya(e) { return !!S.jenis[e.jenis].biaya; }
 function statusBayar(e) {
   if (e.harga === undefined || !e.harga) return null;
+  if (biaya(e)) return e.dibayar >= e.harga ? ['baik', 'Artis sudah dibayar'] : e.dibayar > 0 ? ['tentatif', 'Artis dibayar sebagian'] : ['tentatif', 'Artis belum dibayar'];
   return e.dibayar >= e.harga ? ['baik', 'Lunas'] : e.dibayar > 0 ? ['tentatif', 'Sudah DP'] : ['batal', 'Belum bayar'];
 }
 
@@ -551,7 +554,7 @@ function modalDetail(e) {
   });
   if (e.crew.length) rows.push(['Kru', e.crew.join(', ')]);
   if (e.alat.length) rows.push(['Alat', e.alat.map(function (a) { return a.nama + ' ×' + a.qty; }).join(', ')]);
-  if (e.harga) rows.push(['Harga', rp(e.harga)]);
+  if (e.harga) rows.push([biaya(e) ? 'Bayaran artis' : 'Harga', rp(e.harga)]);
   if (sb) rows.push(['Pembayaran', h('span', null, [lencana(sb[0], sb[1]), e.dibayar > 0 && e.dibayar < e.harga ? ' sisa ' + rp(e.harga - e.dibayar) : ''])]);
   if (e.nota_no) rows.push(['Nomor invoice', e.nota_no]);
   if (e.catatan) rows.push(['Catatan', e.catatan]);
@@ -567,7 +570,7 @@ function modalDetail(e) {
         api('jadwalHapus', { jenis: e.jenis, id: e.id }).then(function () { m.tutup(); toast('Jadwal dihapus.'); kerangka(); }).catch(galat);
       }, true);
     }));
-    tombol.push(btn('Pembayaran', '', function () { m.tutup(); modalBayar(e); }));
+    tombol.push(btn(biaya(e) ? 'Bayaran artis' : 'Pembayaran', '', function () { m.tutup(); modalBayar(e); }));
     tombol.push(btn('Ubah', 'pri', function () { m.tutup(); formJadwal(e.jenis, e); }));
   }
   m = modal(e.jenis === 'talent' ? e.detail : e.judul, [e.sumber ? h('p', { class: 'kecil-teks', text: 'Tanggal, waktu, dan alamat mengikuti jadwal orkesnya.' }) : null, dl, h('div', { class: 'baris-btn' }, aksi)].filter(Boolean), tombol);
@@ -697,6 +700,13 @@ function isiRekap(box, d) {
   box.appendChild(tabel(['Acara', 'Tanggal bayar', 'Dari', 'Untuk', 'Jumlah'], d.pembayaran.map(function (b) {
     return [h('td', null, [h('b', { text: b.judul }), h('div', { class: 'kecil-teks', text: b.kwitansi_no })]), h('td', { text: fmtTgl(b.tanggal) }), h('td', { text: b.terima_dari }), h('td', { text: UNTUK[b.untuk] }), h('td', { text: rp(b.jumlah) })];
   }), 'Belum ada uang masuk di bulan ini.'));
+  if (!d.artis) return;
+  box.appendChild(h('h2', { style: 'margin:24px 0 10px', text: 'Bayaran artis dan MC' }));
+  box.appendChild(angkaBesar([['Uang keluar', rp(d.artis.masuk)], ['Belum dibayar ke artis', rp(d.artis.sisa)]]));
+  box.appendChild(h('p', { class: 'kecil-teks', style: 'margin:10px 0 16px', text: 'Uang keluar dihitung dari tanggal bayar. Yang belum dibayar dihitung dari acara di bulan ini. Tidak termasuk dalam uang masuk di atas.' }));
+  box.appendChild(tabel(['Artis / MC', 'Tanggal bayar', 'Untuk', 'Jumlah'], d.bayaran.map(function (b) {
+    return [h('td', null, [h('b', { text: b.judul })]), h('td', { text: fmtTgl(b.tanggal) }), h('td', { text: UNTUK[b.untuk] }), h('td', { text: rp(b.jumlah) })];
+  }), 'Belum ada uang keluar untuk artis di bulan ini.'));
 }
 
 // ---------- Daftar jadwal & arsip ----------
@@ -909,7 +919,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
   var jam = h('details', jamAda ? { open: true } : null, [h('summary', { text: 'Isi jam pastinya (tidak wajib)' }), h('div', { class: 'dua tetap' }, [medan('Jam mulai', f.jm), medan('Jam selesai', f.js)])]);
   var bagianWaktu = bagian('Tanggal dan waktu', [h('div', { class: 'dua tetap' }, [medan('Tanggal mulai *', f.mulai), medan('Tanggal selesai', f.selesai)]), medan('Waktu acara', f.waktu), jam]);
   var bagianPemesan = bagian('Pemesan', [h('div', { class: 'dua' }, [medan('Nama pemesan', f.klien), medan('Nomor WhatsApp', f.hp)]),
-    h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: 'Dipakai untuk mengirim tagihan, kwitansi, dan pengingat. Kru tidak bisa melihat nomor ini.' }), saranke(f.klien, sr.klien)]);
+    h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: (artis ? 'Dipakai untuk mengirim pengingat acara.' : 'Dipakai untuk mengirim tagihan, kwitansi, dan pengingat.') + ' Kru tidak bisa melihat nomor ini.' }), saranke(f.klien, sr.klien)]);
   bagianAcara.appendChild(saranke(f.lokasi, sr.lokasi));
 
   var pilihOrkes = h('select'), bagianArtis = null;
@@ -934,7 +944,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
     e && e.sumber && !artis ? h('p', { class: 'kecil-teks', text: 'Jadwal ini mengikuti orkes "' + e.judul.replace(/^[^:]*: /, '') + '". Tanggal, waktu, dan alamat diubah lewat jadwal orkesnya.' }) : null,
     bagianArtis, bagianAcara, bagianWaktu, bagianPemesan, kebutuhan,
     artis ? null : bagian(j.pakai_alat ? 'Kru dan alat' : 'Kru', [medan('Nama kru', f.crew), kotakAlat]),
-    bagian('Harga dan status', [h('div', { class: 'dua' }, [h('div', null, [medan('Harga (Rp)', f.harga), rupiah]), medan('Status', f.status)]),
+    bagian(artis ? 'Bayaran dan status' : 'Harga dan status', [h('div', { class: 'dua' }, [h('div', null, [medan(artis ? 'Bayaran ke artis (Rp)' : 'Harga (Rp)', f.harga), rupiah]), medan('Status', f.status)]),
       medan('Catatan', f.catatan)]), er
   ].filter(Boolean);
   var m = modal((e ? 'Ubah ' : 'Tambah ') + j.label, isi, [btn('Batal', '', function () { m.tutup(); }), btn('Simpan', 'pri', function () { kirim(false); })], false, true);
@@ -953,30 +963,30 @@ function tampilBentrok(daftar, lanjut) {
 function kopOtomatis(e) { var t = e.teknis || {}; return e.jenis !== 'vl' ? 'pp' : t.lighting ? 'rd' : 'pv'; }
 
 function modalBayar(e) {
-  var m = modal('Pembayaran: ' + (e.jenis === 'talent' ? e.detail : e.judul), [], [btn('Selesai', '', function () { m.tutup(); kerangka(); })], false, true);
+  var m = modal((biaya(e) ? 'Bayaran artis: ' : 'Pembayaran: ') + (e.jenis === 'talent' ? e.detail : e.judul), [], [btn('Selesai', '', function () { m.tutup(); kerangka(); })], false, true);
   m.saatTutup = kerangka;
   var badan = h('div'); m.el.insertBefore(badan, m.el.querySelector('.kaki'));
   function gambar(d) {
-    var ev = d.event, sisa = (ev.harga || 0) - ev.dibayar, sb = statusBayar(ev);
+    var ev = d.event, keluar = biaya(ev), sisa = (ev.harga || 0) - ev.dibayar, sb = statusBayar(ev);
     e = ev; kosongkan(badan);
     if (!ev.harga) {
-      badan.appendChild(h('p', { text: 'Harga belum diisi. Isi harganya dulu supaya bisa membuat invoice dan kwitansi.' }));
-      badan.appendChild(h('div', { class: 'baris-btn' }, [btn('Isi harga', 'pri', function () { m.tutup(); formJadwal(ev.jenis, ev); })]));
+      badan.appendChild(h('p', { text: keluar ? 'Bayaran artis belum diisi. Isi dulu supaya bisa mencatat uang yang diberikan.' : 'Harga belum diisi. Isi harganya dulu supaya bisa membuat invoice dan kwitansi.' }));
+      badan.appendChild(h('div', { class: 'baris-btn' }, [btn(keluar ? 'Isi bayaran' : 'Isi harga', 'pri', function () { m.tutup(); formJadwal(ev.jenis, ev); })]));
     } else {
-      badan.appendChild(h('dl', { class: 'rinci uang' }, [h('dt', { text: 'Harga' }), h('dd', { text: rp(ev.harga) }), h('dt', { text: 'Sudah dibayar' }), h('dd', { text: rp(ev.dibayar) }),
+      badan.appendChild(h('dl', { class: 'rinci uang' }, [h('dt', { text: keluar ? 'Bayaran artis' : 'Harga' }), h('dd', { text: rp(ev.harga) }), h('dt', { text: keluar ? 'Sudah diberikan' : 'Sudah dibayar' }), h('dd', { text: rp(ev.dibayar) }),
         h('dt', { text: 'Sisa' }), h('dd', null, [h('b', { text: rp(sisa) + ' ' }), lencana(sb[0], sb[1])])]));
       badan.appendChild(h('div', { class: 'baris-btn' }, [
-        sisa > 0 ? btn('Catat uang masuk', 'pri', function () { formBayar(ev, d.pembayaran, gambar); }) : null,
-        btn(ev.nota_no ? 'Lihat invoice' : 'Buat invoice', sisa > 0 ? '' : 'pri', function () {
+        sisa > 0 ? btn(keluar ? 'Catat uang keluar' : 'Catat uang masuk', 'pri', function () { formBayar(ev, d.pembayaran, gambar); }) : null,
+        keluar ? null : btn(ev.nota_no ? 'Lihat invoice' : 'Buat invoice', sisa > 0 ? '' : 'pri', function () {
           api('invoiceBuat', { jenis: ev.jenis, id: ev.id }).then(function (r) { gambar(r); lihatInvoice(r.event, r.pembayaran); }).catch(galat);
         })]));
-      badan.appendChild(h('h3', { style: 'margin-top:24px', text: 'Kwitansi' }));
-      if (!d.pembayaran.length) badan.appendChild(h('p', { class: 'kosong-pesan', text: 'Belum ada uang masuk. Kwitansi dibuat otomatis setiap Anda mencatat uang masuk.' }));
+      badan.appendChild(h('h3', { style: 'margin-top:24px', text: keluar ? 'Uang yang sudah diberikan' : 'Kwitansi' }));
+      if (!d.pembayaran.length) badan.appendChild(h('p', { class: 'kosong-pesan', text: keluar ? 'Belum ada uang yang diberikan ke artis ini.' : 'Belum ada uang masuk. Kwitansi dibuat otomatis setiap Anda mencatat uang masuk.' }));
       d.pembayaran.forEach(function (b) {
-        badan.appendChild(h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: rp(b.jumlah) }), h('div', { class: 'kecil-teks', text: UNTUK[b.untuk] + ', ' + fmtTgl(b.tanggal) + ', ' + b.kwitansi_no })]),
-          btn('Lihat kwitansi', 'kecil', function () { lihatKwitansi(b, ev, d.pembayaran); }),
+        badan.appendChild(h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: rp(b.jumlah) }), h('div', { class: 'kecil-teks', text: UNTUK[b.untuk] + ', ' + fmtTgl(b.tanggal) + (b.kwitansi_no ? ', ' + b.kwitansi_no : '') + (keluar && b.keterangan ? ', ' + b.keterangan : '') })]),
+          keluar ? null : btn('Lihat kwitansi', 'kecil', function () { lihatKwitansi(b, ev, d.pembayaran); }),
           btn('Hapus', 'bahaya kecil', function () {
-            konfirmasi('Hapus catatan uang masuk ' + rp(b.jumlah) + '? Kwitansi ' + b.kwitansi_no + ' tidak berlaku lagi.', 'Hapus', function () { api('bayarHapus', { id: b.id }).then(gambar).catch(galat); }, true);
+            konfirmasi(keluar ? 'Hapus catatan uang keluar ' + rp(b.jumlah) + '?' : 'Hapus catatan uang masuk ' + rp(b.jumlah) + '? Kwitansi ' + b.kwitansi_no + ' tidak berlaku lagi.', 'Hapus', function () { api('bayarHapus', { id: b.id }).then(gambar).catch(galat); }, true);
           })]));
       });
     }
@@ -998,7 +1008,7 @@ function modalBayar(e) {
 }
 
 function formBayar(ev, lama, selesai) {
-  var sisa = ev.harga - ev.dibayar;
+  var sisa = ev.harga - ev.dibayar, keluar = biaya(ev);
   var f = {
     untuk: pilihan([['dp', 'DP / uang muka'], ['pelunasan', 'Pelunasan'], ['lainnya', 'Pembayaran lainnya']], lama.length ? 'pelunasan' : 'dp'),
     jumlah: h('input', { type: 'number', min: 1, step: 1000, inputmode: 'numeric', value: lama.length ? sisa : '' }),
@@ -1006,17 +1016,17 @@ function formBayar(ev, lama, selesai) {
     kop: pilihan(KOP, kopOtomatis(ev)), ket: h('input', { maxlength: 120 })
   };
   var ucap = h('p', { class: 'kecil-teks', style: 'margin-top:5px' }), er = h('div', { class: 'galat' });
-  function sebut() { var n = Number(f.jumlah.value) || 0; ucap.textContent = n > 0 ? rp(n) + ' (' + window.DOK.terbilang(n) + ')' : 'Sisa tagihan ' + rp(sisa); }
+  function sebut() { var n = Number(f.jumlah.value) || 0; ucap.textContent = n > 0 ? rp(n) + ' (' + window.DOK.terbilang(n) + ')' : (keluar ? 'Sisa bayaran ' : 'Sisa tagihan ') + rp(sisa); }
   f.jumlah.addEventListener('input', sebut);
   f.untuk.addEventListener('change', function () { if (f.untuk.value === 'pelunasan') { f.jumlah.value = sisa; sebut(); } });
   sebut();
-  var m = modal('Catat uang masuk', [h('div', { class: 'dua' }, [medan('Untuk', f.untuk), medan('Tanggal bayar', f.tanggal)]), medan('Jumlah uang (Rp) *', f.jumlah), ucap,
-    medan('Diterima dari *', f.dari), medan('Alamat pembayar', f.alamat), medan('Bentuk kwitansi', f.kop), medan('Keterangan (boleh kosong)', f.ket), er], [
+  var m = modal(keluar ? 'Catat uang keluar: ' + ev.detail : 'Catat uang masuk', [h('div', { class: 'dua' }, [medan('Untuk', f.untuk), medan('Tanggal bayar', f.tanggal)]), medan('Jumlah uang (Rp) *', f.jumlah), ucap].concat(keluar ? [] : [
+    medan('Diterima dari *', f.dari), medan('Alamat pembayar', f.alamat), medan('Bentuk kwitansi', f.kop)], [medan('Keterangan (boleh kosong)', f.ket), er]), [
     btn('Batal', '', function () { m.tutup(); }),
-    btn('Simpan dan buat kwitansi', 'pri', function () {
+    btn(keluar ? 'Simpan' : 'Simpan dan buat kwitansi', 'pri', function () {
       er.textContent = '';
       api('bayarSimpan', { jenis: ev.jenis, id: ev.id, data: { untuk: f.untuk.value, jumlah: f.jumlah.value, tanggal: f.tanggal.value, terima_dari: f.dari.value, alamat: f.alamat.value, kop: f.kop.value, keterangan: f.ket.value } })
-        .then(function (r) { m.tutup(); selesai(r); lihatKwitansi(r.pembayaran.filter(function (b) { return b.id === r.baru; })[0], r.event, r.pembayaran); })
+        .then(function (r) { m.tutup(); selesai(r); if (keluar) return toast('Uang keluar tercatat.'); lihatKwitansi(r.pembayaran.filter(function (b) { return b.id === r.baru; })[0], r.event, r.pembayaran); })
         .catch(function (x) { er.textContent = x.message; });
     })], false, true);
 }

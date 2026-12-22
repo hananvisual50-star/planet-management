@@ -45,13 +45,14 @@ var UNTUK_BAYAR = ['dp', 'pelunasan', 'lainnya'];
 
 /**
  * Jenis jadwal. Setiap jenis punya tab sendiri dengan kolom sama (KOLOM_JADWAL).
+ * biaya = true: harganya adalah uang KELUAR (bayaran artis), jadi tidak ditagih, tidak dihitung uang masuk, tanpa invoice/kwitansi.
  * role = peran editor yang boleh mengelola jenis ini (admin selalu boleh).
  */
 var JENIS = {
   orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Paket / keterangan', detail_wajib: false, pakai_alat: true },
   vl:     { sheet: 'jadwal_vl',      label: 'Videotron & Lighting', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
   rental: { sheet: 'rental_jadwal',  label: 'Sewa Alat',      warna: '#15803d', role: 'editor_vl',    prefix: 'JR', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
-  talent: { sheet: 'booking_talent', label: 'Artis & MC', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama artis / MC', detail_wajib: true, pakai_alat: false }
+  talent: { sheet: 'booking_talent', label: 'Artis & MC', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama artis / MC', detail_wajib: true, pakai_alat: false, biaya: true }
 };
 
 var KOLOM_JADWAL = [
