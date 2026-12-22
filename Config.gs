@@ -20,27 +20,46 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
+  SKEMA: 2,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
 var ROLES = ['admin', 'editor_orkes', 'editor_vl', 'crew'];
 var JADWAL_STATUS = ['pasti', 'tentatif', 'batal'];
 
+/** Waktu acara dan perkiraan jamnya (dipakai cek bentrok bila jam tidak diisi). */
+var WAKTU = { PAGI: ['08:00', '12:00'], SIANG: ['13:00', '17:00'], MALAM: ['19:00', '23:00'] };
+
+/** Pembagian tugas orkes (disimpan di kolom "teknis" jadwal orkes). */
+var TUGAS = ['pemain', 'panggung', 'sound', 'lighting', 'pagar', 'drum', 'shooting', 'led'];
+
+/** Isian kebutuhan Videotron & Lighting (kolom "teknis" jadwal vl). ya = pilihan ya/tidak, teks = isian bebas. */
+var KEBUTUHAN = {
+  ya: ['videotron', 'lighting', 'genset', 'rigging'],
+  teks: ['ukuran', 'ket_lighting', 'ket_rigging', 'beam', 'parled', 'strobo', 'walwasher', 'fresnel', 'minibrute', 'hazer']
+};
+
+var PERAN_ARTIS = ['Artis', 'MC'];
+var KOP = ['rd', 'pv', 'pp']; // bentuk kwitansi/invoice: RD Lighting, Planet Videotron, Planet Production
+var UNTUK_BAYAR = ['dp', 'pelunasan', 'lainnya'];
+
 /**
  * Jenis jadwal. Setiap jenis punya tab sendiri dengan kolom sama (KOLOM_JADWAL).
  * role = peran editor yang boleh mengelola jenis ini (admin selalu boleh).
  */
 var JENIS = {
-  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Formasi / paket', detail_wajib: false, pakai_alat: true },
-  vl:     { sheet: 'jadwal_vl',      label: 'VL / Videotron', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Ukuran layar / paket', detail_wajib: false, pakai_alat: true },
-  rental: { sheet: 'rental_jadwal',  label: 'Sewa Alat',      warna: '#15803d', role: 'editor_vl',    prefix: 'JR', detail_label: 'Keterangan paket', detail_wajib: false, pakai_alat: true },
-  talent: { sheet: 'booking_talent', label: 'Booking Talent', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama talent', detail_wajib: true, pakai_alat: false }
+  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Paket / keterangan', detail_wajib: false, pakai_alat: true },
+  vl:     { sheet: 'jadwal_vl',      label: 'Videotron & Lighting', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
+  rental: { sheet: 'rental_jadwal',  label: 'Sewa Alat',      warna: '#15803d', role: 'editor_vl',    prefix: 'JR', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
+  talent: { sheet: 'booking_talent', label: 'Artis & MC', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama artis / MC', detail_wajib: true, pakai_alat: false }
 };
 
 var KOLOM_JADWAL = [
   'id', 'tanggal_mulai', 'tanggal_selesai', 'judul', 'klien', 'lokasi',
   'jam_mulai', 'jam_selesai', 'detail', 'crew', 'alat', 'harga', 'catatan',
-  'nota_no', 'nota_foto', 'status', 'dibuat_oleh', 'dibuat', 'diubah'
+  'nota_no', 'nota_foto', 'status', 'dibuat_oleh', 'dibuat', 'diubah',
+  // skema 2: teknis = JSON pembagian/kebutuhan, sumber = id jadwal orkes yang diikuti, peran = Artis/MC
+  'waktu', 'link_peta', 'teknis', 'sumber', 'peran'
 ];
 
 /** Skema semua tab: urutan kolom = urutan di sheet (baris 1 = header). */
@@ -52,6 +71,7 @@ var SCHEMA = {
   jadwal_vl: KOLOM_JADWAL,
   rental_jadwal: KOLOM_JADWAL,
   booking_talent: KOLOM_JADWAL,
+  pembayaran: ['id', 'jenis', 'jadwal_id', 'kwitansi_no', 'tanggal', 'jumlah', 'untuk', 'terima_dari', 'alamat', 'kop', 'keterangan', 'dibuat_oleh', 'dibuat'],
   counters: ['kunci', 'nilai'],
   app_config: ['kunci', 'isi'],
   activity_log: ['waktu', 'pengguna', 'aksi', 'tabel', 'id_data', 'ringkas']
@@ -67,7 +87,11 @@ var CONFIG_DEFAULT = {
   nama_usaha: 'Planet Production',
   alamat: '',
   telepon: '',
-  catatan_nota: 'Terima kasih atas kepercayaan Anda.'
+  catatan_nota: 'Terima kasih atas kepercayaan Anda.',
+  rd_alamat: 'Desa Klunjukan RT 01 / RW 01, Kec. Sragi, Kab. Pekalongan',
+  rd_kontak: 'WA 085702233419 / 085326993334',
+  pv_alamat: 'Jl. Klunjukan RT 01 RW 01, Sragi, Kab. Pekalongan, Jawa Tengah',
+  pv_kontak: 'WA 0853-2699-3334 / 0857-0223-3419'
 };
 
 /** Ambil Script Property; error jika belum diisi. */

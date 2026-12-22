@@ -14,7 +14,7 @@ const mock = require('./gas-mock');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 5173);
-const URUTAN = ['Config', 'Data', 'Auth', 'Jadwal', 'Logo', 'Nota', 'Backup', 'Main'];
+const URUTAN = ['Config', 'Data', 'Auth', 'Jadwal', 'Nota', 'Backup', 'Main'];
 const PW_TES = 'tes12345';
 
 let ctx = null, versi = '';
@@ -26,7 +26,8 @@ function versiGs() {
 function bangunKonteks() {
   for (const k of Object.keys(mock.props)) delete mock.props[k];
   Object.assign(mock.props, { SPREADSHEET_ID: 'SS-PREVIEW', NOTA_FOLDER_ID: 'FOLDER-NOTA', BACKUP_FOLDER_ID: 'FOLDER-BACKUP', PEPPER: 'pepper-preview-lokal' });
-  const c = vm.createContext({ console, ...mock });
+  const HtmlService = { createHtmlOutputFromFile: (n) => ({ getContent: () => fs.readFileSync(path.join(ROOT, n + '.html'), 'utf8') }) };
+  const c = vm.createContext({ console, HtmlService, ...mock });
   for (const n of URUTAN) vm.runInContext(fs.readFileSync(path.join(ROOT, n + '.gs'), 'utf8'), c, { filename: n + '.gs' });
   seed(c);
   return c;
@@ -37,6 +38,7 @@ function seed(c) {
   // Tab + header (sama seperti setupAwal, versi memori)
   run(`
     var ss = SpreadsheetApp.openById('SS-PREVIEW');
+    ss.getSheets().forEach(function (s) { ss.deleteSheet(s); });
     Object.keys(SCHEMA).forEach(function (n) { ss.insertSheet(n).appendRow(SCHEMA[n]); });
     Object.keys(CONFIG_DEFAULT).forEach(function (k) { tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] }); });
   `);
@@ -59,7 +61,7 @@ function seed(c) {
     function j(jenis, d1, d2, judul, klien, lokasi, jm, js, detail, crew, al, harga) {
       tambahBaris(JENIS[jenis].sheet, { id: idBaru(JENIS[jenis].prefix), tanggal_mulai: t(d1), tanggal_selesai: t(d2), judul: judul, klien: klien, lokasi: lokasi,
         jam_mulai: jm, jam_selesai: js, detail: detail, crew: crew, alat: JSON.stringify(al), harga: harga, catatan: '', nota_no: '', nota_foto: '[]',
-        status: 'pasti', dibuat_oleh: 'admin', dibuat: sekarang_(), diubah: sekarang_() });
+        status: 'pasti', dibuat_oleh: 'admin', dibuat: sekarang_(), diubah: sekarang_(), waktu: jm ? (jm < '12' ? 'PAGI' : jm < '18' ? 'SIANG' : 'MALAM') : 'SIANG', link_peta: '', teknis: '{}', sumber: '', peran: jenis === 'talent' ? 'MC' : '' });
     }
     j('orkes', 5, 5, 'Orkes Pernikahan Sari', 'Ibu Sari', 'Gedung Serbaguna', '19:00', '23:00', 'Paket 8 pemain', 'Budi, Andi', [{ id: alat['Speaker Line Array'], qty: 4 }], 3500000);
     j('vl', 12, 13, 'Videotron Konser Kampus', 'BEM Universitas', 'Lapangan Utama', '08:00', '22:00', 'LED P3 6x3 m', 'Budi, Citra', [{ id: alat['Panel LED P3 (kabinet)'], qty: 36 }], 12000000);

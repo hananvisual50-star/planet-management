@@ -17,7 +17,7 @@ jobs:
           set -e
           mkdir /tmp/cek
           for f in *.gs; do cp "$f" "/tmp/cek/${f%.gs}.js"; node --check "/tmp/cek/${f%.gs}.js"; done
-          sed '1d;$d' js.html > /tmp/cek/js-html.js && node --check /tmp/cek/js-html.js
+          for n in js dokumen; do sed '1d;$d' $n.html > /tmp/cek/$n-html.js; node --check /tmp/cek/$n-html.js; done
           node -e "JSON.parse(require('fs').readFileSync('appsscript.json','utf8'))"
           echo "Semua file lolos."
 

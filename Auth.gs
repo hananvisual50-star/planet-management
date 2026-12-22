@@ -41,9 +41,9 @@ function passwordAcak_() {
 }
 
 function validasiPasswordBaru_(pw, username) {
-  if (typeof pw !== 'string' || pw.length < 8 || pw.length > 100) throw new AppError('Password baru 8–100 karakter.');
-  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) throw new AppError('Password baru harus berisi huruf dan angka.');
-  if (pw.toLowerCase() === String(username).toLowerCase()) throw new AppError('Password tidak boleh sama dengan username.');
+  if (typeof pw !== 'string' || pw.length < 8 || pw.length > 100) throw new AppError('Kata sandi baru minimal 8 karakter.');
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) throw new AppError('Kata sandi baru harus berisi huruf dan angka.');
+  if (pw.toLowerCase() === String(username).toLowerCase()) throw new AppError('Kata sandi tidak boleh sama dengan nama akun.');
 }
 
 function publik_(u) {
@@ -76,7 +76,7 @@ function hapusSesiUser_(userId) {
  * Mengembalikan konteks pengguna (tanpa hash/salt).
  */
 function periksaSesi(token) {
-  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) throw new AppError('Silakan login dulu.', 'SESI');
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) throw new AppError('Silakan masuk dulu.', 'SESI');
   var th = sha256_(token), cache = CacheService.getScriptCache(), s = null;
   var c = cache.get('ses_' + th);
   if (c) {
@@ -89,10 +89,10 @@ function periksaSesi(token) {
       if (ttl > 0) cache.put('ses_' + th, JSON.stringify(s), ttl);
     }
   }
-  if (!s || s.exp < Date.now()) throw new AppError('Sesi habis. Silakan login lagi.', 'SESI');
+  if (!s || s.exp < Date.now()) throw new AppError('Anda sudah terlalu lama tidak aktif. Silakan masuk lagi.', 'SESI');
   var u = cariId('users', 'id', s.uid);
   // cabut_ms: dinaikkan saat password diganti/direset atau akun diubah → semua sesi lama batal
-  if (!u || u.aktif !== 1 || s.dibuat <= u.cabut_ms) throw new AppError('Sesi tidak berlaku. Silakan login lagi.', 'SESI');
+  if (!u || u.aktif !== 1 || s.dibuat <= u.cabut_ms) throw new AppError('Silakan masuk lagi.', 'SESI');
   return { id: u.id, username: u.username, nama: u.nama, role: u.role, wajibGanti: u.wajib_ganti === 1, token: token };
 }
 
@@ -101,18 +101,18 @@ function periksaSesi(token) {
 function aksiLogin(_, p) {
   var uname = String(p.username || '').trim().toLowerCase();
   var pw = String(p.password || '');
-  if (!uname || !pw || uname.length > 40 || pw.length > 200) throw new AppError('Username dan password wajib diisi.');
+  if (!uname || !pw || uname.length > 40 || pw.length > 200) throw new AppError('Nama akun dan kata sandi wajib diisi.');
 
   var cache = CacheService.getScriptCache(), kk = 'gagal_' + uname;
   var gagal = Number(cache.get(kk) || 0);
-  if (gagal >= APP.LOGIN_MAKS_GAGAL) throw new AppError('Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.');
+  if (gagal >= APP.LOGIN_MAKS_GAGAL) throw new AppError('Terlalu banyak salah. Coba lagi 15 menit lagi.');
 
   var u = cariId('users', 'username', uname);
   var h = hashPassword_(pw, u ? u.salt : 'tidak-ada'); // tetap hitung agar waktu respons seragam
   if (!u || u.aktif !== 1 || !samaAman_(h, u.hash)) {
     cache.put(kk, String(gagal + 1), APP.LOGIN_KUNCI_DETIK);
-    catatLog(uname, 'login_gagal', 'users', '', 'Percobaan login gagal');
-    throw new AppError('Username atau password salah.');
+    catatLog(uname, 'login_gagal', 'users', '', 'Gagal masuk');
+    throw new AppError('Nama akun atau kata sandi salah.');
   }
   cache.remove(kk);
 
@@ -123,7 +123,7 @@ function aksiLogin(_, p) {
     ubahBaris('users', baru._baris, baru);
     return t;
   });
-  catatLog(u.username, 'login', 'users', u.id, 'Login berhasil');
+  catatLog(u.username, 'login', 'users', u.id, 'Masuk');
   return { token: token, user: publik_(u) };
 }
 
@@ -151,8 +151,8 @@ function aksiGantiPassword(user, p) {
   validasiPasswordBaru_(baru, user.username);
   var tokenBaru = denganKunci(function () {
     var u = cariId('users', 'id', user.id);
-    if (!samaAman_(hashPassword_(lama, u.salt), u.hash)) throw new AppError('Password lama salah.');
-    if (lama === baru) throw new AppError('Password baru harus berbeda dari yang lama.');
+    if (!samaAman_(hashPassword_(lama, u.salt), u.hash)) throw new AppError('Kata sandi lama salah.');
+    if (lama === baru) throw new AppError('Kata sandi baru harus berbeda dari yang lama.');
     u.salt = buatSalt_();
     u.hash = hashPassword_(baru, u.salt);
     u.wajib_ganti = 0;
@@ -161,7 +161,7 @@ function aksiGantiPassword(user, p) {
     hapusSesiUser_(u.id);
     return buatSesi_(u.id);
   });
-  catatLog(user.username, 'ganti_password', 'users', user.id, 'Password diganti');
+  catatLog(user.username, 'ganti_password', 'users', user.id, 'Kata sandi diganti');
   return { token: tokenBaru };
 }
 
@@ -181,10 +181,10 @@ function aksiUserSimpan(admin, p) {
 
   if (!p.id) { // akun baru
     var uname = String(p.username || '').trim().toLowerCase();
-    if (!/^[a-z0-9_.]{3,20}$/.test(uname)) throw new AppError('Username 3–20 karakter: huruf kecil, angka, titik, garis bawah.');
+    if (!/^[a-z0-9_.]{3,20}$/.test(uname)) throw new AppError('Nama akun 3 sampai 20 karakter: huruf kecil, angka, titik, atau garis bawah, tanpa spasi.');
     var pwSementara = passwordAcak_();
     denganKunci(function () {
-      if (cariId('users', 'username', uname)) throw new AppError('Username sudah dipakai.');
+      if (cariId('users', 'username', uname)) throw new AppError('Nama akun sudah dipakai.');
       var salt = buatSalt_();
       tambahBaris('users', {
         id: idBaru('U'), username: uname, nama: nama, role: role, salt: salt,
@@ -224,7 +224,7 @@ function aksiUserReset(admin, p) {
     hapusSesiUser_(u.id);
     return u.username;
   });
-  catatLog(admin.username, 'reset_password', 'users', String(p.id), 'Reset password ' + uname);
+  catatLog(admin.username, 'reset_password', 'users', String(p.id), 'Buat ulang kata sandi ' + uname);
   return { username: uname, passwordSementara: pw };
 }
 

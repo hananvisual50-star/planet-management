@@ -11,7 +11,8 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Data.gs` | Baca/tulis Google Sheets, log, `setupAwal`, `setupOtomatis` |
 | `Auth.gs` | Hash password, login, sesi, kelola akun, `buatAdminPertama` |
 | `Jadwal.gs` | Validasi, izin, kalender, cek bentrok, daftar alat |
-| `Nota.gs` | Nomor nota, nota cetak/PDF, foto nota |
+| `Nota.gs` | Nomor invoice dan kwitansi, pembayaran, foto bukti |
+| `dokumen.html`, `kop_rd.html`, `kop_pv.html` | Gambar kwitansi dan invoice (JPG/PDF) |
 | `Backup.gs` | Backup harian otomatis |
 | `Main.gs` | Pintu masuk web app + penjaga izin (`api`) |
 | `index.html`, `css.html`, `js.html` | Tampilan |
@@ -25,7 +26,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 ## Langkah 2 — Siapkan Sheet, folder Drive, dan rahasia (cara mudah)
 1. Di editor, pilih fungsi **`setupOtomatis`** di menu atas lalu klik **Jalankan**.
 2. Pertama kali akan muncul izin: **Tinjau izin** → pilih akun → *Lanjutan* → *Buka Planet Production (tidak aman)* → **Izinkan**. (Peringatan ini normal untuk skrip buatan sendiri.)
-3. Fungsi ini otomatis membuat: Spreadsheet `Planet Production - Data` lengkap dengan 10 tab, folder `Planet Production - Foto Nota`, folder `Planet Production - Backup`, dan mengisi **Script Properties** (`SPREADSHEET_ID`, `NOTA_FOLDER_ID`, `BACKUP_FOLDER_ID`, `PEPPER`).
+3. Fungsi ini otomatis membuat: Spreadsheet `Planet Production - Data` lengkap dengan 11 tab, folder `Planet Production - Foto Nota`, folder `Planet Production - Backup`, dan mengisi **Script Properties** (`SPREADSHEET_ID`, `NOTA_FOLDER_ID`, `BACKUP_FOLDER_ID`, `PEPPER`).
 4. Cek di **Project Settings → Script Properties**: keempat nilai harus ada. **Jangan pernah mengubah/menghapus `PEPPER`** — semua password akan tidak cocok.
 
 ### Cara manual (jika tidak memakai `setupOtomatis`)
@@ -53,7 +54,7 @@ Jalankan fungsi **`pasangTriggerBackup`** sekali. Backup berjalan tiap hari seki
 4. Setiap kali kode diubah: **Deploy → Manage deployments → ikon pensil → Version: New version → Deploy** (URL tetap sama).
 
 ## Langkah 6 — Login pertama
-Buka URL → login `admin` dengan password sementara → aplikasi memaksa ganti password. Lalu buat akun tim di tab **Pengguna** (password sementara tiap akun ditampilkan sekali; pemilik wajib menggantinya).
+Buka URL → login `admin` dengan password sementara → aplikasi memaksa ganti password. Lalu buat akun tim di menu **Akun** (password sementara tiap akun ditampilkan sekali; pemilik wajib menggantinya).
 
 ## Peran
 
@@ -69,7 +70,7 @@ Admin memakai tab **Pengaturan** untuk nama usaha, alamat, dan catatan kaki nota
 ## Cara pakai singkat
 - **Kalender**: klik hari → lihat acara / tambah jadwal. Klik acara → detail, edit, hapus, nota.
 - **Bentrok**: saat simpan, sistem memeriksa crew yang sama, talent yang sama, dan alat melebihi stok pada tanggal/jam beririsan. Anda diberi peringatan dan boleh memilih tetap simpan. Jadwal berstatus `batal` tidak dihitung.
-- **Nota**: tombol *Nota* di detail acara. *Buat / lihat nota* memberi nomor `PP/YYYY/MM/0001` (urut per bulan), lalu *Cetak* atau *Unduh PDF*. Atau unggah foto nota (maks 5 foto; otomatis dikecilkan ke ≤ 2 MB). Harga diisi manual di form jadwal.
+- **Pembayaran**: tombol *Pembayaran* di detail jadwal. *Catat uang masuk* membuat kwitansi bernomor `KW/YYYY/MM/0001`; *Buat invoice* memberi nomor `PP/YYYY/MM/0001`. Keduanya bisa dicetak, disimpan sebagai gambar, atau PDF. Foto bukti maksimal 5.
 - **Alat**: pilih tanggal untuk melihat stok, terpakai, dan sisa.
 
 ## Keamanan yang diterapkan

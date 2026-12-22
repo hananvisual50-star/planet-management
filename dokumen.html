@@ -1,0 +1,228 @@
+<script>
+/* Menggambar kwitansi & invoice di canvas (window.DOK), lalu menyimpannya sebagai gambar atau PDF.
+   Kwitansi RD Lighting dan Planet Videotron memakai pindaian kwitansi asli (kop_rd.html, kop_pv.html) sebagai latar;
+   koordinat di bawah mengikuti ukuran gambar itu (lebar 1500). */
+window.DOK = (function () {
+'use strict';
+var TINTA = '#14307a', HITAM = '#1b1626', SERIF = '"Times New Roman",Times,serif', SANS = 'Arial,Helvetica,sans-serif';
+var BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+function rp(n) { return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function tgl(s) { var p = String(s).split('-'); return +p[2] + ' ' + BLN[+p[1] - 1] + ' ' + p[0]; }
+function rentang(e) { return tgl(e.tanggal_mulai) + (e.tanggal_selesai !== e.tanggal_mulai ? ' s/d ' + tgl(e.tanggal_selesai) : ''); }
+function waktu(e) { return e.waktu ? e.waktu.charAt(0) + e.waktu.slice(1).toLowerCase() : ''; }
+
+/** 1500000 -> "satu juta lima ratus ribu" */
+function sebut(n) {
+  var s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  function f(x) {
+    if (x < 12) return s[x];
+    if (x < 20) return f(x - 10) + ' belas';
+    if (x < 100) return f(Math.floor(x / 10)) + ' puluh ' + f(x % 10);
+    if (x < 200) return 'seratus ' + f(x - 100);
+    if (x < 1000) return f(Math.floor(x / 100)) + ' ratus ' + f(x % 100);
+    if (x < 2000) return 'seribu ' + f(x - 1000);
+    if (x < 1e6) return f(Math.floor(x / 1e3)) + ' ribu ' + f(x % 1e3);
+    if (x < 1e9) return f(Math.floor(x / 1e6)) + ' juta ' + f(x % 1e6);
+    return f(Math.floor(x / 1e9)) + ' miliar ' + f(x % 1e9);
+  }
+  n = Math.floor(Number(n) || 0);
+  return n ? f(n).replace(/\s+/g, ' ').trim() : 'nol';
+}
+function terbilang(n) { var t = sebut(n) + ' rupiah'; return t.charAt(0).toUpperCase() + t.slice(1); }
+
+function muatGambar(src) {
+  return new Promise(function (ok, gagal) {
+    var im = new Image();
+    im.onload = function () { ok(im); };
+    im.onerror = function () { gagal(new Error('Gambar kop tidak bisa dibuka.')); };
+    im.src = src;
+  });
+}
+function kanvas(w, t, skala) {
+  var c = document.createElement('canvas'); c.width = Math.round(w * skala); c.height = Math.round(t * skala);
+  var x = c.getContext('2d'); x.scale(skala, skala); x.fillStyle = '#fff'; x.fillRect(0, 0, w, t); x.textBaseline = 'alphabetic';
+  return { c: c, x: x };
+}
+/** Tulis satu baris; huruf mengecil bila tidak muat, dan dipotong dengan "…" bila tetap tidak muat. */
+function tulis(x, teks, px, py, maks, o) {
+  o = o || {};
+  var u = o.u || 26, kecil = u * 0.62, s = String(teks === undefined || teks === null ? '' : teks);
+  function pakai() { x.font = (o.gaya || 'bold') + ' ' + u + 'px ' + (o.huruf || SANS); }
+  pakai();
+  while (maks && x.measureText(s).width > maks && u > kecil) { u -= 1; pakai(); }
+  if (maks && x.measureText(s).width > maks) { while (s.length > 1 && x.measureText(s + '…').width > maks) s = s.slice(0, -1); s += '…'; }
+  x.fillStyle = o.warna || TINTA; x.textAlign = o.rata || 'left';
+  x.fillText(s, px, py); x.textAlign = 'left';
+}
+/** Tulis beberapa baris; kembalikan posisi y berikutnya. */
+function paragraf(x, teks, px, py, maks, o) {
+  o = Object.assign({ gaya: 'normal' }, o);
+  var u = o.u, jarak = o.jarak || u * 1.4, baris = '';
+  x.font = (o.gaya || 'normal') + ' ' + u + 'px ' + SANS;
+  String(teks || '').split(/\s+/).forEach(function (k) {
+    var coba = baris ? baris + ' ' + k : k;
+    if (baris && x.measureText(coba).width > maks) { tulis(x, baris, px, py, maks, o); py += jarak; baris = k; x.font = (o.gaya || 'normal') + ' ' + u + 'px ' + SANS; } else baris = coba;
+  });
+  if (baris) { tulis(x, baris, px, py, maks, o); py += jarak; }
+  return py;
+}
+function garis(x, x1, y1, x2, y2, tebal, warna, titik) {
+  x.save(); x.strokeStyle = warna || HITAM; x.lineWidth = tebal || 2; if (titik) x.setLineDash([2, 4]);
+  x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); x.restore();
+}
+
+function isiUntuk(b, e, label) {
+  var awal = b.untuk === 'dp' ? 'DP ' : b.untuk === 'pelunasan' ? 'Pelunasan ' : '';
+  return awal + label + ' "' + e.judul + '", ' + rentang(e) + (waktu(e) ? ' (' + waktu(e) + ')' : '');
+}
+/** Uang yang sudah masuk sampai kwitansi ini. */
+function sampai(b, daftar) {
+  var t = 0;
+  for (var i = 0; i < daftar.length; i++) { t += daftar[i].jumlah; if (daftar[i].id === b.id) break; }
+  return t;
+}
+
+/** d = { b: pembayaran, daftar, e: jadwal, label, cfg, latar: data URL (rd/pv) } -> Promise canvas */
+function kwitansi(d) {
+  var b = d.b, e = d.e, t = e.teknis || {}, tinggi = b.kop === 'rd' ? 729 : 716;
+  return muatGambar(b.kop === 'pp' ? window.LOGO.utama : d.latar).then(function (im) {
+    var k = kanvas(1500, tinggi, 1.6), x = k.x, miring = { u: 26, gaya: 'italic', huruf: SERIF, warna: HITAM };
+    if (b.kop === 'rd') {
+      x.drawImage(im, 0, 0, 1500, tinggi);
+      tulis(x, tgl(b.tanggal), 1158, 113, 235, { u: 24 });
+      tulis(x, b.kwitansi_no, 1132, 181, 280, { u: 24 });
+      tulis(x, b.terima_dari, 332, 284, 1055);
+      tulis(x, b.alamat || '-', 332, 349, 1055);
+      tulis(x, rp(b.jumlah) + '  (' + terbilang(b.jumlah) + ')', 332, 415, 1055);
+      tulis(x, b.untuk === 'dp' ? 'DP Pemesanan Pada Tanggal' : b.untuk === 'pelunasan' ? 'Pelunasan Acara Tanggal' : 'Pembayaran Acara Tanggal', 318, 472, 324, miring);
+      tulis(x, rentang(e), 666, 476, 320, { u: 25 });
+      tulis(x, waktu(e), 1016, 472, 160, miring);
+      tulis(x, 'Dengan Harga  :', 318, 525, 324, miring);
+      tulis(x, rp(e.harga), 666, 527, 490);
+      var isi = { u: 21 };
+      [[t.beam, 570], [t.parled, 605], [t.strobo, 637], [t.walwasher, 669], [t.fresnel, 698]].forEach(function (r) { tulis(x, r[0], 240, r[1], 208, isi); });
+      [[t.minibrute, 571], [t.hazer, 606], [t.videotron ? t.ukuran || 'Ya' : '', 638], [t.rigging ? t.ket_rigging || 'Ya' : '', 670]].forEach(function (r) { tulis(x, r[0], 688, r[1], 208, isi); });
+      tulis(x, [t.genset ? 'Genset' : '', b.keterangan].filter(Boolean).join(', '), 508, 699, 388, isi);
+      tulis(x, 'RD Lighting', 1271, 650, 200, { u: 24, rata: 'center' });
+      return k.c;
+    }
+    var judulUsaha = b.kop === 'pv' ? 'Planet Videotron' : d.cfg.nama_usaha;
+    if (b.kop === 'pv') {
+      x.drawImage(im, 0, 0, 1500, tinggi);
+      tulis(x, 'No. ' + b.kwitansi_no, 30, 132, 280, { u: 22, warna: HITAM });
+    } else {
+      var lt = 165, lw = im.width * lt / im.height;
+      x.drawImage(im, 34, 12, lw, lt);
+      tulis(x, 'KWITANSI', 1460, 72, 500, { u: 52, rata: 'right', warna: HITAM });
+      tulis(x, 'No. ' + b.kwitansi_no, 1460, 110, 500, { u: 24, rata: 'right', warna: HITAM });
+      tulis(x, [d.cfg.alamat, d.cfg.telepon].filter(Boolean).join(' | '), 1460, 146, 900, { u: 20, rata: 'right', gaya: 'normal', warna: HITAM });
+      garis(x, 34, 186, 1466, 186, 4, '#6b2fa0');
+      tulis(x, 'Sudah terima dari :', 37, 230, 260, miring); tulis(x, 'Jumlah Uang        :', 37, 276, 260, miring); tulis(x, 'Buat Pembayaran,', 37, 370, 260, miring);
+      x.fillStyle = '#f1eaf8'; x.fillRect(296, 253, 1072, 56);
+      garis(x, 314, 241, 1364, 241, 2, HITAM, true); garis(x, 304, 384, 1349, 384, 2, HITAM, true);
+      garis(x, 41, 485, 965, 485, 5); garis(x, 41, 492, 965, 492, 2); garis(x, 41, 576, 965, 576, 2);
+      x.fillStyle = '#f1eaf8'; x.fillRect(218, 505, 728, 60);
+      tulis(x, 'Terbilang Rp.', 52, 550, 160, miring);
+      x.fillStyle = '#17121f'; x.fillRect(34, 616, 1432, 54);
+      tulis(x, d.cfg.catatan_nota, 750, 651, 1380, { u: 22, rata: 'center', warna: '#fff' });
+    }
+    var masuk = sampai(b, d.daftar), sisa = e.harga - masuk;
+    tulis(x, b.terima_dari + (b.alamat ? ', ' + b.alamat : ''), 322, 233, 1035);
+    tulis(x, terbilang(b.jumlah), 322, 291, 1035);
+    tulis(x, isiUntuk(b, e, d.label), 312, 376, 1030);
+    tulis(x, 'Keterangan :', 37, 437, 190, miring);
+    garis(x, 232, 437, 1349, 437, 2, HITAM, true);
+    tulis(x, b.keterangan || 'Harga ' + rp(e.harga) + (sisa > 0 ? ', sisa ' + rp(sisa) : ', lunas'), 240, 430, 1100);
+    tulis(x, 'Pekalongan, ' + tgl(b.tanggal), 1170, 498, 370, { u: 26, gaya: 'italic', huruf: SERIF, warna: HITAM, rata: 'center' });
+    tulis(x, rp(b.jumlah).slice(3), 232, 551, 690, { u: 38 });
+    tulis(x, '( ' + judulUsaha + ' )', 1170, 590, 370, { u: 23, rata: 'center' });
+    return k.c;
+  });
+}
+
+function rincian(e, label) {
+  var t = e.teknis || {}, r = [];
+  if (e.jenis === 'vl') {
+    if (t.videotron) r.push('Videotron' + (t.ukuran ? ' ukuran ' + t.ukuran : ''));
+    if (t.lighting) r.push('Lighting' + (t.ket_lighting ? ': ' + t.ket_lighting : ''));
+    [['beam', 'Beam'], ['parled', 'Parled'], ['strobo', 'Strobo'], ['walwasher', 'Walwasher'], ['fresnel', 'Fresnel'], ['minibrute', 'Minibrute'], ['hazer', 'Hazer / smoke']]
+      .forEach(function (f) { if (t[f[0]]) r.push(f[1] + ': ' + t[f[0]]); });
+    if (t.rigging) r.push('Rigging' + (t.ket_rigging ? ': ' + t.ket_rigging : ''));
+    if (t.genset) r.push('Genset');
+  } else r.push(e.jenis === 'talent' ? (e.peran || 'Artis') + ': ' + e.detail : label);
+  if (e.detail && e.jenis !== 'talent' && !e.sumber) r.push(e.detail);
+  (e.alat || []).forEach(function (a) { r.push(a.nama + ': ' + a.qty); });
+  return r.length ? r : [label];
+}
+
+/** d = { e, daftar, label, cfg, kop } -> Promise canvas A4 */
+function invoice(d) {
+  var e = d.e, c = d.cfg;
+  var logo = d.kop === 'pp' ? window.LOGO.utama : window.LOGO.vendor.filter(function (v) { return v.nama.indexOf(d.kop === 'rd' ? 'RD Lighting' : 'Planet Videotron') === 0; })[0].src;
+  var usaha = { rd: ['RD Lighting', c.rd_alamat, c.rd_kontak, '#e6c700'], pv: ['Planet Videotron', c.pv_alamat, c.pv_kontak, '#8a3fd1'], pp: [c.nama_usaha, c.alamat, c.telepon, '#8a3fd1'] }[d.kop];
+  return muatGambar(logo).then(function (im) {
+    var k = kanvas(1240, 1754, 1.5), x = k.x, N = { u: 24, gaya: 'normal', warna: HITAM }, B = { u: 24, warna: HITAM }, R = { u: 21, gaya: 'normal', warna: '#5f586e' };
+    x.fillStyle = '#17121f'; x.fillRect(0, 0, 1240, 220); x.fillStyle = usaha[3]; x.fillRect(0, 220, 1240, 8);
+    var sk = Math.min(430 / im.width, 160 / im.height); x.drawImage(im, 80, 110 - im.height * sk / 2, im.width * sk, im.height * sk);
+    tulis(x, 'INVOICE', 1160, 112, 500, { u: 60, rata: 'right', warna: '#fff' });
+    tulis(x, e.nota_no, 1160, 156, 500, { u: 26, rata: 'right', gaya: 'normal', warna: '#fff' });
+
+    tulis(x, 'Dari', 80, 292, 500, R); tulis(x, usaha[0], 80, 328, 500, { u: 28, warna: HITAM });
+    var y1 = paragraf(x, usaha[1], 80, 362, 500, { u: 22, warna: HITAM }); y1 = paragraf(x, usaha[2], 80, y1, 500, { u: 22, warna: HITAM });
+    tulis(x, 'Untuk', 660, 292, 500, R); tulis(x, e.klien || '-', 660, 328, 500, { u: 28, warna: HITAM });
+    var y2 = paragraf(x, e.lokasi, 660, 362, 500, { u: 22, warna: HITAM });
+    var y = Math.max(y1, y2) + 24;
+
+    var kotak = [['Acara', e.judul], ['Tanggal acara', rentang(e) + (waktu(e) ? ', ' + waktu(e) : '')], ['Lokasi', e.lokasi || '-'], ['Tanggal invoice', tgl(d.tanggal)]];
+    kotak.forEach(function (r) { tulis(x, r[0], 80, y, 220, R); tulis(x, r[1], 310, y, 850, B); y += 40; });
+    y += 16;
+
+    x.fillStyle = '#f1eef6'; x.fillRect(80, y, 1080, 52); tulis(x, 'Rincian', 100, y + 35, 700, B); tulis(x, 'Jumlah', 1140, y + 35, 300, { u: 24, warna: HITAM, rata: 'right' });
+    y += 92;
+    var baris = rincian(e, d.label), muat = 14;
+    if (baris.length > muat) baris = baris.slice(0, muat - 1).concat(['dan ' + (baris.length - muat + 1) + ' lainnya']);
+    tulis(x, rp(e.harga), 1140, y, 300, { u: 24, warna: HITAM, rata: 'right' });
+    baris.forEach(function (r) { tulis(x, r, 100, y, 740, N); y += 38; });
+    garis(x, 80, y, 1160, y, 2, '#cbc4d8'); y += 48;
+
+    function jumlah(l, v, o) { tulis(x, l, 660, y, 260, o || N); tulis(x, v, 1140, y, 300, Object.assign({}, o || B, { rata: 'right' })); y += 42; }
+    var masuk = d.daftar.reduce(function (a, b) { return a + b.jumlah; }, 0), sisa = e.harga - masuk;
+    jumlah('Total', rp(e.harga));
+    var tampil = d.daftar.slice(-6), awal = masuk - tampil.reduce(function (a, b) { return a + b.jumlah; }, 0);
+    if (awal) jumlah('Pembayaran sebelumnya', '- ' + rp(awal));
+    tampil.forEach(function (b) { jumlah((b.untuk === 'dp' ? 'DP ' : 'Bayar ') + tgl(b.tanggal), '- ' + rp(b.jumlah)); });
+    x.fillStyle = '#17121f'; x.fillRect(640, y - 22, 520, 66);
+    y += 22; tulis(x, sisa > 0 ? 'Sisa yang harus dibayar' : 'LUNAS', 660, y, 250, { u: 25, warna: '#fff' }); tulis(x, rp(Math.max(0, sisa)), 1140, y, 230, { u: 29, warna: '#fff', rata: 'right' }); y += 80;
+    if (sisa > 0) y = paragraf(x, 'Terbilang: ' + terbilang(sisa), 80, y, 1080, { u: 23, gaya: 'italic', warna: HITAM }) + 6;
+
+    var bawah = Math.max(y + 30, 1440);
+    if (sisa > 0) tulis(x, 'Pelunasan paling lambat sebelum acara dimulai.', 80, bawah, 640, B);
+    paragraf(x, c.catatan_nota, 80, bawah + 40, 600, { u: 22, warna: HITAM });
+    tulis(x, 'Hormat kami,', 980, bawah, 360, { u: 24, gaya: 'normal', warna: HITAM, rata: 'center' });
+    garis(x, 820, bawah + 150, 1140, bawah + 150, 2); tulis(x, usaha[0], 980, bawah + 182, 340, { u: 24, warna: HITAM, rata: 'center' });
+    return k.c;
+  });
+}
+
+/** Bungkus canvas menjadi PDF satu halaman (gambar JPEG). lebar dalam titik; tinggi mengikuti perbandingan. */
+function pdf(c) {
+  var lebar = 595, tinggi = Math.round(595 * c.height / c.width * 100) / 100;
+  var bin = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
+  var isi = 'q ' + lebar + ' 0 0 ' + tinggi + ' 0 0 cm /G Do Q', out = '%PDF-1.4\n', posisi = [];
+  function obj(s) { posisi.push(out.length); out += posisi.length + ' 0 obj\n' + s + '\nendobj\n'; }
+  obj('<</Type/Catalog/Pages 2 0 R>>');
+  obj('<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj('<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + lebar + ' ' + tinggi + ']/Resources<</XObject<</G 4 0 R>>>>/Contents 5 0 R>>');
+  obj('<</Type/XObject/Subtype/Image/Width ' + c.width + '/Height ' + c.height + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + bin.length + '>>\nstream\n' + bin + '\nendstream');
+  obj('<</Length ' + isi.length + '>>\nstream\n' + isi + '\nendstream');
+  var mulai = out.length;
+  out += 'xref\n0 6\n0000000000 65535 f \n' + posisi.map(function (p) { return ('0000000000' + p).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n' + mulai + '\n%%EOF';
+  var arr = new Uint8Array(out.length);
+  for (var i = 0; i < out.length; i++) arr[i] = out.charCodeAt(i) & 255;
+  return new Blob([arr], { type: 'application/pdf' });
+}
+
+return { kwitansi: kwitansi, invoice: invoice, pdf: pdf, terbilang: terbilang };
+})();
+</script>
