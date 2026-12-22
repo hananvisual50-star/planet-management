@@ -12,6 +12,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Auth.gs` | Hash password, login, sesi, kelola akun, `buatAdminPertama` |
 | `Jadwal.gs` | Validasi, izin, kalender, cek bentrok, daftar alat |
 | `Nota.gs` | Nomor invoice dan kwitansi, pembayaran, foto bukti |
+| `Keuangan.gs` | Tagihan belum lunas, rekap bulanan, pengingat |
 | `dokumen.html`, `kop_rd.html`, `kop_pv.html` | Gambar kwitansi dan invoice (JPG/PDF) |
 | `Backup.gs` | Backup harian otomatis |
 | `Main.gs` | Pintu masuk web app + penjaga izin (`api`) |

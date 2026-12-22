@@ -45,6 +45,8 @@ function rute_() {
 
   pembagianSimpan: { fn: aksiPembagianSimpan, roles: ['admin', 'editor_orkes'] },
 
+  tagihanList:    { fn: aksiTagihanList, roles: EDITOR },
+  rekap:          { fn: aksiRekap, roles: EDITOR },
   tagihan:        { fn: aksiTagihan, roles: EDITOR },
   invoiceBuat:    { fn: aksiInvoiceBuat, roles: EDITOR },
   bayarSimpan:    { fn: aksiBayarSimpan, roles: EDITOR },

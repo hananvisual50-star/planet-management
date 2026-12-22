@@ -5,13 +5,14 @@
 
 var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var HARI = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
-var S = { token: null, user: null, config: {}, jenis: {}, edit: [], bisaAlat: false, bulan: null, events: [], tab: 'kalender', alat: [], hari: null, sembunyi: {}, kop: {}, daftar: { lewat: false, cari: '', jenis: '', bulan: '', layanan: '' } };
+var S = { token: null, user: null, config: {}, jenis: {}, edit: [], bisaAlat: false, bulan: null, events: [], tab: 'kalender', alat: [], hari: null, sembunyi: {}, kop: {}, ringkas: null, uang: { rekap: false, bulan: '' }, daftar: { lewat: false, cari: '', jenis: '', bulan: '', layanan: '' } };
 var STATUS = { pasti: 'Pasti', tentatif: 'Belum pasti', batal: 'Batal' };
 var WAKTU = { PAGI: 'Pagi', SIANG: 'Siang', MALAM: 'Malam' };
 var PERAN = { admin: 'Admin', editor_orkes: 'Pengurus Orkes & Artis', editor_vl: 'Pengurus Videotron & Alat', crew: 'Kru (hanya melihat)' };
 var TUGAS = [['pemain', 'Pemain'], ['panggung', 'Panggung'], ['sound', 'Sound'], ['lighting', 'Lighting'], ['pagar', 'Pagar'], ['drum', 'Drum'], ['shooting', 'Shooting'], ['led', 'LED / Videotron']];
 var FASILITAS = [['beam', 'Beam'], ['parled', 'Parled'], ['strobo', 'Strobo'], ['walwasher', 'Walwasher'], ['fresnel', 'Fresnel'], ['minibrute', 'Minibrute'], ['hazer', 'Hazer / smoke']];
 var KOP = [['rd', 'RD Lighting'], ['pv', 'Planet Videotron'], ['pp', 'Planet Production']];
+var UNTUK = { dp: 'DP', pelunasan: 'Pelunasan', lainnya: 'Pembayaran' };
 var sibuk = 0, memTok = null;
 
 // ---------- Util ----------
@@ -21,6 +22,8 @@ function tglStr(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
 function hariIni() { var d = new Date(); return tglStr(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
 function fmtTgl(s) { var p = s.split('-'); return +p[2] + ' ' + BULAN[+p[1] - 1] + ' ' + p[0]; }
 function rp(n) { return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+/** 62857... -> 0857... untuk ditampilkan; nomor luar negeri tetap berawalan +. */
+function fmtHp(n) { return !n ? '' : /^62/.test(n) ? '0' + n.slice(2) : '+' + n; }
 // ---------- Sambungan ke PWA (folder pwa/) ----------
 var PWA = 'https://hananvisual50-star.github.io';
 /** Situs paling luar yang memuat web ini; null kalau browser tidak memberi tahu. */
@@ -71,6 +74,7 @@ var IKON = {
   kalender: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', alat: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   user: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5',
   log: 'M12 21a9 9 0 1 0-9-9M3 5v7h5M12 7v5l3 2', atur: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  uang: 'M3 7h18v11H3zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 12.5h.01M17.5 12.5h.01',
   daftar: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', bagi: 'M5 4h14v17H5zM9 4V3h6v1M9 10h6M9 14h6',
   artis: 'M12 14a3.5 3.5 0 0 0 3.5-3.5v-4a3.5 3.5 0 0 0-7 0v4A3.5 3.5 0 0 0 12 14zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6', lain: 'M5 12h.01M12 12h.01M19 12h.01',
   kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', bawah: 'M6 9l6 6 6-6', tambah: 'M12 5v14M5 12h14', tutup: 'M6 6l12 12M18 6L6 18'
@@ -116,8 +120,13 @@ function saranke(input, isi) {
 function rentangTgl(e) { return fmtTgl(e.tanggal_mulai) + (e.tanggal_selesai !== e.tanggal_mulai ? ' s/d ' + fmtTgl(e.tanggal_selesai) : ''); }
 function teksWaktu(e) { return [WAKTU[e.waktu], e.jam_mulai ? e.jam_mulai + (e.jam_selesai ? ' sampai ' + e.jam_selesai : '') : ''].filter(Boolean).join(', '); }
 function bisaOrkes() { return S.edit.indexOf('orkes') >= 0; }
+function namaAcara(e) { return e.jenis === 'talent' ? e.detail + (e.sumber ? ' di ' + e.judul : '') : e.judul; }
 function terisi(v) { return !!v && v !== '-' && String(v).toLowerCase() !== 'x'; }
-function artisDi(idOrkes) { return S.events.filter(function (x) { return x.jenis === 'talent' && x.sumber === idOrkes && x.status !== 'batal'; }); }
+function artisDi(idOrkes) {
+  // Acara besok bisa jatuh di bulan yang tidak sedang dibuka, jadi pengingat ikut dilihat
+  var r = S.ringkas || {}, ada = {};
+  return S.events.concat(r.hariIni || [], r.besok || []).filter(function (x) { return x.jenis === 'talent' && x.sumber === idOrkes && x.status !== 'batal' && !ada[x.id] && (ada[x.id] = true); });
+}
 function statusBayar(e) {
   if (e.harga === undefined || !e.harga) return null;
   return e.dibayar >= e.harga ? ['baik', 'Lunas'] : e.dibayar > 0 ? ['tentatif', 'Sudah DP'] : ['batal', 'Belum bayar'];
@@ -364,6 +373,7 @@ function mulai() {
 function kerangka() {
   var app = $('app'); kosongkan(app);
   var tabs = [['kalender', 'Kalender'], ['daftar', 'Daftar']];
+  if (S.edit.length) tabs.push(['uang', 'Keuangan']);
   if (bisaOrkes()) tabs.push(['bagi', 'Pembagian'], ['artis', 'Artis & MC']);
   tabs.push(['alat', 'Alat']);
   if (S.user.role === 'admin') tabs.push(['user', 'Akun'], ['log', 'Riwayat'], ['atur', 'Pengaturan']);
@@ -372,7 +382,7 @@ function kerangka() {
   function buka(t) { S.tab = t; kerangka(); window.scrollTo(0, 0); }
   var menu = h('nav', { class: 'menu', 'aria-label': 'Menu utama' }, tabs.map(function (t, i) {
     var aktif = S.tab === t[0];
-    return h('button', { type: 'button', class: (aktif ? 'aktif' : '') + (i >= batas ? ' hp-sembunyi' : ''), 'aria-current': aktif ? 'page' : false, onclick: function () { buka(t[0]); } }, [ikon(t[0]), h('span', { text: t[1] })]);
+    return h('button', { type: 'button', class: (aktif ? 'aktif' : '') + (i >= batas ? ' hp-sembunyi' : ''), 'aria-current': aktif ? 'page' : false, onclick: function () { buka(t[0]); } }, [ikon(t[0]), h('span', { text: t[1] }), t[0] === 'uang' ? h('i', { class: 'tanda', role: 'img', hidden: true }) : null]);
   }).concat(tabs.length > batas ? [h('button', { type: 'button', class: 'hp-saja' + (tabs.slice(batas).some(function (t) { return t[0] === S.tab; }) ? ' aktif' : ''), onclick: function () {
     var m = modal('Menu lainnya', [h('div', { class: 'pilih-jenis' }, tabs.slice(batas).map(function (t) {
       return h('button', { type: 'button', style: '--w:var(--utama)', onclick: function () { m.tutup(); buka(t[0]); } }, [ikon(t[0]), t[1]]);
@@ -380,9 +390,10 @@ function kerangka() {
   } }, [ikon('lain'), h('span', { text: 'Lainnya' })])] : []));
   app.appendChild(h('header', { class: 'atas-hp' }, [logoUtama(), tombolAkun()]));
   app.appendChild(h('aside', { class: 'samping' }, [logoUtama(), menu, tombolAkun()]));
+  pasangTanda();
   var konten = h('div'), isi = h('main', { class: 'isi' }, [konten, vendor()]);
   app.appendChild(isi);
-  ({ kalender: tabKalender, daftar: tabDaftar, bagi: tabBagi, artis: tabArtis, alat: tabAlat, user: tabUser, log: tabLog, atur: tabAtur })[S.tab](konten);
+  ({ kalender: tabKalender, daftar: tabDaftar, uang: tabUang, bagi: tabBagi, artis: tabArtis, alat: tabAlat, user: tabUser, log: tabLog, atur: tabAtur })[S.tab](konten);
 }
 
 function tombolAkun() {
@@ -401,7 +412,7 @@ function tombolAkun() {
 // ---------- Kalender ----------
 function tabKalender(box) {
   api('kalender', { bulan: S.bulan.y + '-' + pad(S.bulan.m) }).then(function (d) {
-    S.events = d.events; gambarKalender(box);
+    S.events = d.events; S.ringkas = d.ringkas; pasangTanda(); gambarKalender(box);
   }).catch(galat);
 }
 
@@ -422,6 +433,7 @@ function gambarKalender(box) {
   var y = S.bulan.y, m = S.bulan.m, ini = hariIni(), awalan = y + '-' + pad(m);
   if (!S.hari || S.hari.slice(0, 7) !== awalan) S.hari = ini.slice(0, 7) === awalan ? ini : awalan + '-01';
 
+  if (S.ringkas && S.ringkas.hariIni) box.appendChild(gambarRingkas(S.ringkas));
   box.appendChild(h('div', { class: 'kepala' }, [
     h('h1', null, [h('button', { type: 'button', class: 'judul-bulan', 'aria-haspopup': 'dialog', title: 'Pilih bulan dan tahun', onclick: function (ev) {
       bukaPemilih(ev.currentTarget, { nilai: awalan, bulanSaja: true, pilih: function (v) { keBulan(+v.slice(0, 4), +v.slice(5)); } });
@@ -486,7 +498,7 @@ function kartuAcara(e, tutupFn) {
   var j = S.jenis[e.jenis], sb = statusBayar(e), wk = teksWaktu(e);
   return h('button', { class: 'acara', type: 'button', style: '--w:' + j.warna, onclick: function () { if (tutupFn) tutupFn(); modalDetail(e); } }, [
     h('div', null, [
-      h('div', null, [h('b', { text: e.jenis === 'talent' ? e.detail + (e.sumber ? ' di ' + e.judul : '') : e.judul }), e.status !== 'pasti' ? lencana(e.status) : null, sb && e.status !== 'batal' ? lencana(sb[0], sb[1]) : null]),
+      h('div', null, [h('b', { text: namaAcara(e) }), e.status !== 'pasti' ? lencana(e.status) : null, sb && e.status !== 'batal' ? lencana(sb[0], sb[1]) : null]),
       h('div', { class: 'ket', text: rentangTgl(e) + (wk ? ', ' + wk : '') }),
       h('div', { class: 'ket', text: [e.jenis === 'talent' ? e.peran || 'Artis' : j.label, e.lokasi].filter(Boolean).join(', ') })
     ])
@@ -528,6 +540,7 @@ function modalDetail(e) {
   if (teksWaktu(e)) rows.push(['Waktu', teksWaktu(e)]);
   if (e.jenis === 'talent') rows.push([e.peran || 'Artis', e.detail]);
   if (e.klien) rows.push(['Pemesan', e.klien]);
+  if (e.hp) rows.push(['WhatsApp', h('a', { href: 'https://wa.me/' + e.hp, target: '_blank', rel: 'noopener noreferrer', text: fmtHp(e.hp) })]);
   if (e.lokasi) rows.push(['Alamat', e.lokasi]);
   if (/^https?:\/\//.test(e.link_peta)) rows.push(['Peta', h('a', { href: e.link_peta, target: '_blank', rel: 'noopener noreferrer', text: 'Buka di Google Maps' })]);
   if (e.detail && e.jenis !== 'talent') rows.push([j.detail_label, e.detail]);
@@ -560,8 +573,27 @@ function modalDetail(e) {
   m = modal(e.jenis === 'talent' ? e.detail : e.judul, [e.sumber ? h('p', { class: 'kecil-teks', text: 'Tanggal, waktu, dan alamat mengikuti jadwal orkesnya.' }) : null, dl, h('div', { class: 'baris-btn' }, aksi)].filter(Boolean), tombol);
 }
 
-// ---------- WhatsApp (tidak pernah memuat harga) ----------
-function kirimWA(teks) { window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank', 'noopener'); }
+// ---------- WhatsApp ----------
+/** hp kosong = pengguna memilih sendiri penerimanya di WhatsApp. */
+function kirimWA(teks, hp) { window.open('https://wa.me/' + (hp || '') + '?text=' + encodeURIComponent(teks), '_blank', 'noopener'); }
+function namaUsaha(e) { var k = kopOtomatis(e); return k === 'pp' ? S.config.nama_usaha : KOP.filter(function (x) { return x[0] === k; })[0][1]; }
+function salam(e) { return 'Halo ' + (e.klien || 'Bapak/Ibu') + ', kami dari ' + namaUsaha(e) + '. '; }
+/** Pesan untuk pemesan: boleh memuat harga. Jangan dipakai untuk kru. */
+function pesanTagihan(e) {
+  var b = [salam(e) + 'Berikut sisa pembayaran untuk acara:', '', '*' + namaAcara(e) + '*', 'Tanggal: ' + rentangTgl(e)];
+  if (e.nota_no) b.push('Nomor invoice: ' + e.nota_no);
+  b.push('Total: ' + rp(e.harga), 'Sudah dibayar: ' + rp(e.dibayar), '*Belum dibayar: ' + rp(e.harga - e.dibayar) + '*');
+  if (S.config.catatan_nota) b.push('', S.config.catatan_nota);
+  return b.join('\n');
+}
+function pesanKwitansi(b, e) {
+  var sisa = e.harga - e.dibayar;
+  return salam(e) + 'Pembayaran ' + rp(b.jumlah) + ' untuk acara *' + namaAcara(e) + '* sudah kami terima pada ' + fmtTgl(b.tanggal) + '.\nNomor kwitansi: ' + b.kwitansi_no + '\n' + (sisa > 0 ? 'Belum dibayar: ' + rp(sisa) : 'Pembayaran sudah lunas.') + '\n\nTerima kasih.';
+}
+function pesanIngatAcara(e, kapan) {
+  return salam(e) + 'Kami mengingatkan acara ' + kapan + ':\n\n*' + namaAcara(e) + '*\nTanggal: ' + rentangTgl(e) + (teksWaktu(e) ? '\nWaktu: ' + teksWaktu(e) : '') + (e.lokasi ? '\nAlamat: ' + e.lokasi : '') + '\n\nKalau ada perubahan, mohon kabari kami. Terima kasih.';
+}
+/** Pesan untuk kru: tidak pernah memuat harga. */
 function pesanAcara(e) {
   var b = ['*' + S.jenis[e.jenis].label.toUpperCase() + (e.status === 'pasti' ? '' : ' (' + STATUS[e.status].toUpperCase() + ')') + '*', 'Acara: ' + e.judul, 'Tanggal: ' + rentangTgl(e)];
   if (teksWaktu(e)) b.push('Waktu: ' + teksWaktu(e));
@@ -578,6 +610,93 @@ function kirimBanyak(judul, daftar) {
   var teks = '*' + judul + '*\n\n' + daftar.map(pesanAcara).join('\n\n');
   if (encodeURIComponent(teks).length > 15000) return toast('Terlalu banyak jadwal untuk satu pesan. Pilih satu bulan atau satu jenis dulu.', true);
   kirimWA(teks);
+}
+
+// ---------- Pengingat di halaman utama ----------
+/** Tanda angka di menu Keuangan: tagihan yang acaranya sudah lewat. */
+function pasangTanda() {
+  var t = document.querySelector('.tanda'), n = S.ringkas && S.ringkas.tagihan ? S.ringkas.tagihan.lewat : 0;
+  if (t) { t.textContent = String(n); t.hidden = !n; t.setAttribute('aria-label', n + ' tagihan lewat tanggal acara'); }
+}
+function gambarRingkas(r) {
+  function kotak(judul, isi, ket, kelas, fn) {
+    return h('button', { type: 'button', class: kelas || '', onclick: fn }, [h('span', { text: judul }), h('b', { text: isi }), h('small', { text: ket })]);
+  }
+  function hari(judul, l) {
+    return kotak(judul, l.length ? l.length + ' acara' : 'Kosong', l.length ? namaAcara(l[0]) + (l.length > 1 ? ', dan lainnya' : '') : 'Tidak ada jadwal', '', function () { modalPengingat(judul, l); });
+  }
+  var t = r.tagihan;
+  return h('section', { class: 'ringkas', 'aria-label': 'Pengingat' }, [hari('Hari ini', r.hariIni), hari('Besok', r.besok),
+    t ? kotak('Belum lunas', t.jumlah ? t.jumlah + ' tagihan' : 'Tidak ada', t.jumlah ? rp(t.sisa) + (t.lewat ? ', ' + t.lewat + ' sudah lewat' : '') : 'Semua sudah lunas', t.lewat ? 'awas' : '', function () { S.tab = 'uang'; S.uang.rekap = false; kerangka(); window.scrollTo(0, 0); }) : null]);
+}
+/** Acara hari ini / besok, dengan pesan siap kirim untuk kru dan pemesan. */
+function modalPengingat(judul, daftar) {
+  var m, isi = daftar.map(function (e) {
+    return h('div', { class: 'ingat' }, [kartuAcara(e, function () { m.tutup(); }),
+      e.hp && S.edit.indexOf(e.jenis) >= 0 ? btn('Ingatkan ' + (e.klien || 'pemesan') + ' lewat WhatsApp', 'kecil', function () { kirimWA(pesanIngatAcara(e, judul.toLowerCase()), e.hp); }) : null]);
+  });
+  if (!daftar.length) isi.push(h('p', { class: 'kosong-pesan', text: 'Tidak ada jadwal ' + judul.toLowerCase() + '.' }));
+  m = modal('Acara ' + judul.toLowerCase(), isi, [btn('Tutup', '', function () { m.tutup(); }),
+    daftar.length ? btn('Kirim ke kru lewat WhatsApp', 'pri', function () { kirimBanyak('JADWAL ' + judul.toUpperCase(), daftar); }) : null]);
+}
+
+// ---------- Keuangan: belum lunas & rekap bulanan ----------
+function tabUang(box) {
+  var u = S.uang;
+  function kepala() {
+    kosongkan(box);
+    box.appendChild(h('div', { class: 'kepala' }, [h('h1', { text: 'Keuangan' })]));
+    box.appendChild(h('div', { class: 'saklar', role: 'group', 'aria-label': 'Pilih tampilan' }, [[false, 'Belum lunas'], [true, 'Rekap bulanan']].map(function (o) {
+      return h('button', { type: 'button', 'aria-pressed': u.rekap === o[0] ? 'true' : 'false', text: o[1], onclick: function () { u.rekap = o[0]; tabUang(box); } });
+    })));
+  }
+  if (u.rekap) api('rekap', { bulan: u.bulan || (u.bulan = hariIni().slice(0, 7)) }).then(function (d) { kepala(); isiRekap(box, d); }).catch(galat);
+  else api('tagihanList').then(function (d) { kepala(); isiTagihan(box, d); }).catch(galat);
+}
+
+function angkaBesar(daftar) {
+  return h('dl', { class: 'angka' }, daftar.map(function (a) { return h('div', null, [h('dt', { text: a[0] }), h('dd', { text: a[1] })]); }));
+}
+
+function isiTagihan(box, d) {
+  var lewat = [], nanti = [], sisa = 0;
+  d.events.forEach(function (e) { sisa += e.harga - e.dibayar; (e.tanggal_selesai < d.hariIni ? lewat : nanti).push(e); });
+  S.ringkas = S.ringkas || {}; S.ringkas.tagihan = { jumlah: d.events.length, sisa: sisa, lewat: lewat.length }; pasangTanda();
+  box.appendChild(angkaBesar([['Total belum dibayar', rp(sisa)], ['Jumlah tagihan', String(d.events.length)]]));
+  if (d.tanpaHarga) box.appendChild(h('p', { class: 'kecil-teks', style: 'margin-top:10px', text: d.tanpaHarga + ' jadwal belum diisi harganya, jadi belum ikut dihitung.' }));
+  if (!d.events.length) box.appendChild(h('div', { class: 'kartu', style: 'margin-top:16px' }, [h('p', { class: 'kosong-pesan', text: 'Tidak ada tagihan yang belum lunas.' })]));
+  [['Acara sudah selesai', lewat], ['Acara belum selesai', nanti]].forEach(function (k) {
+    if (!k[1].length) return;
+    box.appendChild(h('h2', { style: 'margin:24px 0 10px', text: k[0] + ' (' + k[1].length + ')' }));
+    box.appendChild(h('div', { class: 'daftar lebar' }, k[1].map(function (e) { return kartuTagihan(e, d.hariIni); })));
+  });
+}
+
+function kartuTagihan(e, ini) {
+  var sb = statusBayar(e), hari = Math.round((Date.parse(e.tanggal_selesai) - Date.parse(ini)) / 864e5), mulai = Math.round((Date.parse(e.tanggal_mulai) - Date.parse(ini)) / 864e5);
+  var kapan = hari < 0 ? 'selesai ' + -hari + ' hari lalu' : mulai <= 0 ? 'hari ini' : mulai === 1 ? 'besok' : mulai + ' hari lagi';
+  return h('article', { class: 'kartu tagih', style: '--w:' + S.jenis[e.jenis].warna }, [
+    h('h2', null, [namaAcara(e), lencana(sb[0], sb[1]), e.status !== 'pasti' ? lencana(e.status) : null]),
+    h('p', { class: 'kecil-teks', text: S.jenis[e.jenis].label + ', ' + rentangTgl(e) + ' (' + kapan + ')' }),
+    h('p', { class: 'kecil-teks', text: e.klien ? 'Pemesan: ' + e.klien + (e.hp ? ', ' + fmtHp(e.hp) : '') : 'Nama pemesan belum diisi' }),
+    h('p', { class: 'sisa' }, [h('b', { text: rp(e.harga - e.dibayar) }), h('span', { class: 'kecil-teks', text: e.dibayar ? 'dari ' + rp(e.harga) : 'belum ada uang masuk' })]),
+    h('div', { class: 'baris-btn' }, [btn('Pembayaran', 'pri kecil', function () { modalBayar(e); }),
+      e.hp ? btn('Tagih lewat WhatsApp', 'kecil', function () { kirimWA(pesanTagihan(e), e.hp); }) : btn('Isi nomor WhatsApp', 'kecil', function () { formJadwal(e.jenis, e); })])]);
+}
+
+function isiRekap(box, d) {
+  var bulan = isianTanggal(d.bulan, { bulanSaja: true, label: 'Bulan rekap' }), t = { acara: 0, nilai: 0, sisa: 0, masuk: 0 };
+  bulan.addEventListener('change', function () { S.uang.bulan = bulan.value; tabUang(box); });
+  d.jenis.forEach(function (j) { Object.keys(t).forEach(function (k) { t[k] += j[k]; }); });
+  function baris(nama, x) { return [h('td', null, [h('b', { text: nama })]), h('td', { text: String(x.acara) }), h('td', { text: rp(x.nilai) }), h('td', { text: rp(x.sisa) }), h('td', { text: rp(x.masuk) })]; }
+  box.appendChild(h('div', { style: 'max-width:260px;margin:8px 0 16px' }, [bulan]));
+  box.appendChild(angkaBesar([['Uang masuk', rp(t.masuk)], ['Jumlah acara', String(t.acara)], ['Belum dibayar', rp(t.sisa)]]));
+  box.appendChild(h('p', { class: 'kecil-teks', style: 'margin:10px 0 16px', text: 'Uang masuk dihitung dari tanggal bayar. Acara, harga, dan yang belum dibayar dihitung dari acara di bulan ini. Acara yang batal tidak dihitung.' }));
+  box.appendChild(tabel(['Jenis', 'Acara', 'Total harga', 'Belum dibayar', 'Uang masuk'], d.jenis.map(function (j) { return baris(S.jenis[j.jenis].label, j); }).concat(d.jenis.length > 1 ? [baris('Semua', t)] : [])));
+  box.appendChild(h('h2', { style: 'margin:24px 0 10px', text: 'Uang masuk bulan ini (' + d.pembayaran.length + ')' }));
+  box.appendChild(tabel(['Acara', 'Tanggal bayar', 'Dari', 'Untuk', 'Jumlah'], d.pembayaran.map(function (b) {
+    return [h('td', null, [h('b', { text: b.judul }), h('div', { class: 'kecil-teks', text: b.kwitansi_no })]), h('td', { text: fmtTgl(b.tanggal) }), h('td', { text: b.terima_dari }), h('td', { text: UNTUK[b.untuk] }), h('td', { text: rp(b.jumlah) })];
+  }), 'Belum ada uang masuk di bulan ini.'));
 }
 
 // ---------- Daftar jadwal & arsip ----------
@@ -692,6 +811,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
   var f = {
     judul: h('input', { maxlength: 120, value: e ? e.judul : '' }),
     klien: h('input', { maxlength: 80, value: e ? e.klien : '' }),
+    hp: h('input', { type: 'tel', maxlength: 30, inputmode: 'tel', autocomplete: 'off', placeholder: '0857 1234 5678', value: e ? fmtHp(e.hp) : '' }),
     lokasi: h('input', { maxlength: 150, value: e ? e.lokasi : '' }),
     mulai: isianTanggal(e ? e.tanggal_mulai : tglAwal || hariIni()),
     selesai: isianTanggal(e ? e.tanggal_selesai : tglAwal || hariIni()),
@@ -735,7 +855,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
   function kirim(paksa) {
     er.textContent = '';
     var data = {
-      judul: f.judul.value, klien: f.klien.value, lokasi: f.lokasi.value, tanggal_mulai: f.mulai.value,
+      judul: f.judul.value, klien: f.klien.value, hp: f.hp.value, lokasi: f.lokasi.value, tanggal_mulai: f.mulai.value,
       tanggal_selesai: f.selesai.value || f.mulai.value, jam_mulai: f.jm.value, jam_selesai: f.js.value,
       detail: f.detail.value, crew: f.crew.value, harga: f.harga.value, status: f.status.value, catatan: f.catatan.value,
       alat: alat.map(function (a) { return { id: a.id, qty: a.qty }; }),
@@ -748,6 +868,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
   }
   var rupiah = h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: rp(f.harga.value) });
   f.harga.addEventListener('input', function () { rupiah.textContent = rp(f.harga.value); });
+  f.klien.addEventListener('change', function () { var n = sr.hp && sr.hp[f.klien.value]; if (n && !f.hp.value) f.hp.value = fmtHp(n); });
   f.mulai.addEventListener('change', function () { if (f.selesai.value < f.mulai.value) f.selesai.value = f.mulai.value; });
 
   // Kebutuhan Videotron & Lighting
@@ -783,12 +904,13 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
   });
 
   var bagianAcara = bagian(artis ? 'Acara' : 'Acara', [medan(artis ? 'Nama acara (boleh kosong kalau baru kunci tanggal)' : 'Nama acara *', f.judul),
-    h('div', { class: 'dua' }, [medan('Nama pemesan', f.klien), medan('Alamat acara', f.lokasi)]),
-    artis ? null : medan(j.detail_label, f.detail), medan('Link Google Maps', f.peta), h('div', { style: 'margin-top:8px' }, [gps])].filter(Boolean));
+    medan('Alamat acara', f.lokasi), artis ? null : medan(j.detail_label, f.detail), medan('Link Google Maps', f.peta), h('div', { style: 'margin-top:8px' }, [gps])].filter(Boolean));
   var jamAda = f.jm.value || f.js.value;
   var jam = h('details', jamAda ? { open: true } : null, [h('summary', { text: 'Isi jam pastinya (tidak wajib)' }), h('div', { class: 'dua tetap' }, [medan('Jam mulai', f.jm), medan('Jam selesai', f.js)])]);
   var bagianWaktu = bagian('Tanggal dan waktu', [h('div', { class: 'dua tetap' }, [medan('Tanggal mulai *', f.mulai), medan('Tanggal selesai', f.selesai)]), medan('Waktu acara', f.waktu), jam]);
-  bagianAcara.appendChild(saranke(f.klien, sr.klien)); bagianAcara.appendChild(saranke(f.lokasi, sr.lokasi));
+  var bagianPemesan = bagian('Pemesan', [h('div', { class: 'dua' }, [medan('Nama pemesan', f.klien), medan('Nomor WhatsApp', f.hp)]),
+    h('p', { class: 'kecil-teks', style: 'margin-top:5px', text: 'Dipakai untuk mengirim tagihan, kwitansi, dan pengingat. Kru tidak bisa melihat nomor ini.' }), saranke(f.klien, sr.klien)]);
+  bagianAcara.appendChild(saranke(f.lokasi, sr.lokasi));
 
   var pilihOrkes = h('select'), bagianArtis = null;
   if (artis) {
@@ -810,7 +932,7 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
 
   var isi = [
     e && e.sumber && !artis ? h('p', { class: 'kecil-teks', text: 'Jadwal ini mengikuti orkes "' + e.judul.replace(/^[^:]*: /, '') + '". Tanggal, waktu, dan alamat diubah lewat jadwal orkesnya.' }) : null,
-    bagianArtis, bagianAcara, bagianWaktu, kebutuhan,
+    bagianArtis, bagianAcara, bagianWaktu, bagianPemesan, kebutuhan,
     artis ? null : bagian(j.pakai_alat ? 'Kru dan alat' : 'Kru', [medan('Nama kru', f.crew), kotakAlat]),
     bagian('Harga dan status', [h('div', { class: 'dua' }, [h('div', null, [medan('Harga (Rp)', f.harga), rupiah]), medan('Status', f.status)]),
       medan('Catatan', f.catatan)]), er
@@ -851,7 +973,7 @@ function modalBayar(e) {
       badan.appendChild(h('h3', { style: 'margin-top:24px', text: 'Kwitansi' }));
       if (!d.pembayaran.length) badan.appendChild(h('p', { class: 'kosong-pesan', text: 'Belum ada uang masuk. Kwitansi dibuat otomatis setiap Anda mencatat uang masuk.' }));
       d.pembayaran.forEach(function (b) {
-        badan.appendChild(h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: rp(b.jumlah) }), h('div', { class: 'kecil-teks', text: { dp: 'DP', pelunasan: 'Pelunasan', lainnya: 'Pembayaran' }[b.untuk] + ', ' + fmtTgl(b.tanggal) + ', ' + b.kwitansi_no })]),
+        badan.appendChild(h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: rp(b.jumlah) }), h('div', { class: 'kecil-teks', text: UNTUK[b.untuk] + ', ' + fmtTgl(b.tanggal) + ', ' + b.kwitansi_no })]),
           btn('Lihat kwitansi', 'kecil', function () { lihatKwitansi(b, ev, d.pembayaran); }),
           btn('Hapus', 'bahaya kecil', function () {
             konfirmasi('Hapus catatan uang masuk ' + rp(b.jumlah) + '? Kwitansi ' + b.kwitansi_no + ' tidak berlaku lagi.', 'Hapus', function () { api('bayarHapus', { id: b.id }).then(gambar).catch(galat); }, true);
@@ -899,15 +1021,16 @@ function formBayar(ev, lama, selesai) {
     })], false, true);
 }
 
-/** Jendela pratinjau; pilihan bentuk boleh diganti sebelum dicetak. gambarkan(kop) -> Promise canvas */
-function lihatDokumen(judul, namaFile, kop, gambarkan) {
+/** Jendela pratinjau; pilihan bentuk boleh diganti sebelum dicetak. gambarkan(kop) -> Promise canvas. pesan, hp = isi chat WhatsApp ke pemesan. */
+function lihatDokumen(judul, namaFile, kop, gambarkan, pesan, hp) {
   var img = h('img', { class: 'lembar', alt: judul }), kanvas = null, pilih = pilihan(KOP, kop, { onchange: muat });
   function perlu(fn) { return function () { if (kanvas) fn(); else toast('Tunggu sebentar, gambarnya belum siap.', true); }; }
   function muat() {
     kanvas = null;
     gambarkan(pilih.value).then(function (c) { kanvas = c; img.src = c.toDataURL('image/jpeg', 0.92); }).catch(galat);
   }
-  var m = modal(judul, [medan('Bentuk', pilih), img], [
+  var m = modal(judul, [medan('Bentuk', pilih), img, h('p', { class: 'kecil-teks', style: 'margin-top:10px', text: 'WhatsApp hanya membawa pesannya. Untuk mengirim filenya, simpan PDF dulu, lalu lampirkan di chat.' })], [
+    btn(hp ? 'WhatsApp pemesan' : 'Kirim pesan WhatsApp', '', function () { kirimWA(pesan, hp); }),
     btn('Cetak', '', perlu(function () {
       var fr = h('iframe', { style: 'position:fixed;width:0;height:0;border:0', 'aria-hidden': 'true' });
       fr.srcdoc = '<style>@page{margin:8mm}body{margin:0}img{width:100%}</style><img src="' + img.src + '" onload="setTimeout(function(){print()},50)">';
@@ -926,12 +1049,12 @@ function latarKop(kop) {
 function lihatKwitansi(b, ev, daftar) {
   lihatDokumen('Kwitansi ' + b.kwitansi_no, 'Kwitansi-' + b.kwitansi_no.replace(/\//g, '-'), b.kop, function (kop) {
     return latarKop(kop).then(function (latar) { return window.DOK.kwitansi({ b: Object.assign({}, b, { kop: kop }), daftar: daftar, e: ev, label: S.jenis[ev.jenis].label, cfg: S.config, latar: latar }); });
-  });
+  }, pesanKwitansi(b, ev), ev.hp);
 }
 function lihatInvoice(ev, daftar) {
   lihatDokumen('Invoice ' + ev.nota_no, 'Invoice-' + ev.nota_no.replace(/\//g, '-'), kopOtomatis(ev), function (kop) {
     return window.DOK.invoice({ e: ev, daftar: daftar, label: S.jenis[ev.jenis].label, cfg: S.config, kop: kop, tanggal: hariIni() });
-  });
+  }, ev.dibayar < ev.harga ? pesanTagihan(ev) : salam(ev) + 'Berikut invoice ' + ev.nota_no + ' untuk acara *' + namaAcara(ev) + '*. Pembayaran sudah lunas. Terima kasih.', ev.hp);
 }
 
 function tampilFoto(ev, i, segarkan) {
