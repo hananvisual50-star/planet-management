@@ -14,7 +14,7 @@ const mock = require('./gas-mock');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 5173);
-const URUTAN = ['Config', 'Data', 'Auth', 'Jadwal', 'Nota', 'Keuangan', 'GajiVj', 'Untung', 'Tabel', 'Uji', 'Backup', 'Main'];
+const URUTAN = ['Config', 'Data', 'Auth', 'Jadwal', 'Nota', 'Keuangan', 'GajiVj', 'Untung', 'Tabel', 'Pemberitahuan', 'Uji', 'Backup', 'Main'];
 const PW_TES = 'tes12345';
 
 let ctx = null, versi = '';

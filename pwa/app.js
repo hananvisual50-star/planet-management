@@ -49,12 +49,51 @@
       e.source.postMessage({ pp: 'token', token: simpanan('pp_token') }, e.origin);
     } else if (d.pp === 'simpan') {
       simpanan('pp_token', typeof d.token === 'string' && /^[0-9a-f]{64}$/.test(d.token) ? d.token : null);
+    } else if (d.pp === 'notif' && typeof d.kunci === 'string' && /^[\w-]{87}$/.test(d.kunci)) {
+      mintaNotif(d.kunci, e.source, e.origin);
+    } else if (d.pp === 'notif-lepas') {
+      langganan().then(function (l) { if (l) return l.unsubscribe(); }).catch(function (x) { console.warn(x); });
     } else if (d.pp === 'berkas' && d.isi instanceof Blob && /^(image\/jpeg|application\/pdf)$/.test(d.isi.type)) {
       berkas(new File([d.isi], String(d.nama).replace(/[^\w.-]/g, '-').slice(0, 80), { type: d.isi.type }));
     }
   });
 
   var IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // ---------- Pemberitahuan ----------
+  // Izin harus diminta dari ketukan di halaman ini: iPhone menolaknya kalau ketukannya di dalam bingkai
+  var notif = null;
+  function langganan() { return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }); }
+  function pitaNotif(teks, tombol) { $('notif-teks').textContent = teks; $('notif-ya').hidden = !tombol; $('notif').hidden = false; }
+  function mintaNotif(kunci, tujuan, asal) {
+    notif = { kunci: kunci, tujuan: tujuan, asal: asal };
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      return pitaNotif(IPHONE ? 'Di iPhone, pasang dulu lewat Bagikan, lalu "Tambah ke Layar Utama", dan buka dari ikon Planet. Perlu iOS 16.4 atau lebih baru.' : 'Browser ini belum bisa menerima pemberitahuan. Pakai Chrome.');
+    }
+    if (Notification.permission === 'granted') daftarNotif();
+    else if (Notification.permission === 'denied') pitaNotif(DITOLAK);
+    else pitaNotif('Izinkan HP ini menerima pemberitahuan.', true);
+  }
+  var DITOLAK = 'Pemberitahuan sedang diblokir. Buka Pengaturan HP, pilih aplikasi Planet, lalu nyalakan Pemberitahuan.';
+  function daftarNotif() {
+    var n = notif, isi = Uint8Array.from(atob(n.kunci.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); });
+    pitaNotif('Menyiapkan pemberitahuan...');
+    navigator.serviceWorker.ready.then(function (r) {
+      function daftar() { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: isi }); }
+      return daftar().catch(function (x) { // terdaftar dengan kunci lama: lepas dulu
+        return r.pushManager.getSubscription().then(function (l) { if (!l) throw x; return l.unsubscribe().then(daftar); });
+      });
+    }).then(function (l) {
+      $('notif').hidden = true;
+      n.tujuan.postMessage({ pp: 'notif', alamat: l.endpoint }, n.asal);
+    }).catch(function (x) { console.warn(x); pitaNotif('Pemberitahuan belum bisa dinyalakan. Periksa internet, lalu coba lagi.'); });
+  }
+  $('notif-ya').addEventListener('click', function () {
+    Notification.requestPermission().then(function (p) {
+      if (p === 'granted') daftarNotif(); else if (p === 'denied') pitaNotif(DITOLAK);
+    });
+  });
+  $('notif-tutup').addEventListener('click', function () { $('notif').hidden = true; });
 
   // ---------- Simpan / bagikan kwitansi dan invoice ----------
   var menunggu = null, HP = IPHONE || /Android/.test(navigator.userAgent);
