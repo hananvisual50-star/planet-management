@@ -147,6 +147,34 @@ a{color:var(--utama)}
 
 .btn.tautan{background:none;border-color:transparent;box-shadow:none;color:var(--utama)}
 
+/* Pemilih tanggal, bulan, tahun */
+.isian-tgl{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--garis-kuat);border-radius:var(--rk);background:#fff;text-align:left;cursor:pointer}
+.isian-tgl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.isian-tgl svg{color:var(--redup)}
+.isian-tgl:hover,.isian-tgl:focus{border-color:var(--utama)}
+.judul-bulan{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:-8px;padding:0 8px;border:0;border-radius:var(--rk);background:none;font-weight:700;letter-spacing:inherit;cursor:pointer}
+.judul-bulan:hover{background:var(--utama-muda)}
+.lapis-pemilih{position:fixed;inset:0;z-index:40}
+.pemilih{position:fixed;width:min(324px,calc(100vw - 16px));padding:14px;background:#fff;border:1px solid var(--garis);border-radius:var(--r);box-shadow:0 12px 32px rgba(23,18,31,.2)}
+.p-kepala{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.p-kepala > div{display:flex}
+.p-judul{display:inline-flex;align-items:center;gap:3px;min-height:44px;padding:0 6px;border:0;border-radius:8px;background:none;font-weight:700;cursor:pointer}
+.p-judul svg{width:16px;height:16px}
+.p-judul:hover,.p-judul[aria-expanded=true]{background:var(--utama-muda);color:var(--utama-tua)}
+.p-hari{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.p-tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.p-hari span{padding:4px 0;text-align:center;font-size:13px;color:var(--redup)}
+.p-hari button,.p-tiga button{position:relative;min-height:40px;padding:0;border:0;border-radius:8px;background:none;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.p-tiga button{min-height:48px}
+.p-hari button:hover,.p-tiga button:hover{background:var(--utama-muda)}
+.p-hari .luar{color:#8d869b;font-weight:400}
+.p-hari .ini,.p-tiga .ini{background:#f1eff5}
+.p-hari .ini::after,.p-tiga .ini::after{content:"";position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--bahaya)}
+.p-hari .dipilih,.p-tiga .dipilih{background:var(--utama);color:#fff}
+.p-hari .dipilih::after,.p-tiga .dipilih::after{background:#fff}
+.p-hari .dipilih:hover,.p-tiga .dipilih:hover{background:var(--utama-tua)}
+.p-kaki{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
 /* Jendela */
 #modals .lapis{position:fixed;inset:0;background:rgba(23,18,31,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal{background:#fff;border-radius:16px;width:100%;max-width:580px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;padding:0 22px}
@@ -234,6 +262,8 @@ dl.rinci dd{margin:0;overflow-wrap:anywhere;font-weight:500}
   .dua{grid-template-columns:minmax(0,1fr)}
   .dua.tetap{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
   .dua.tetap input{padding-inline:8px;font-size:15px}
+  .dua.tetap .isian-tgl{padding-inline:9px;gap:6px;font-size:15px}
+  .dua.tetap .isian-tgl svg:first-child{display:none}
   dl.rinci{grid-template-columns:104px 1fr}
   .vendor-grid div{height:64px;padding:8px}
 }

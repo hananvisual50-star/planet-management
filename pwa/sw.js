@@ -1,6 +1,6 @@
 'use strict';
 /* Hanya menyimpan halaman pembungkus (bukan data), supaya aplikasi tetap terbuka dan memberi pesan saat tidak ada internet. */
-var NAMA = 'pp-1', ISI = ['./', 'app.js', 'gaya.css', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png'];
+var NAMA = 'pp-2', ISI = ['./', 'app.js', 'gaya.css', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(NAMA).then(function (c) { return c.addAll(ISI); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf('pp-') === 0 && n !== NAMA; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));

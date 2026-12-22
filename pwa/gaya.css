@@ -11,4 +11,5 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pita span{flex:1}
 button{min-height:44px;padding:0 16px;border:1px solid #cbc4d8;border-radius:10px;background:#fff;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 button.pri{background:#6b2fa0;border-color:#6b2fa0;color:#fff}
-button:focus-visible{outline:3px solid #b48ad8;outline-offset:2px}
+#tunggu a{display:inline-flex;align-items:center;min-height:44px;color:#6b2fa0}
+button:focus-visible,a:focus-visible{outline:3px solid #b48ad8;outline-offset:2px}

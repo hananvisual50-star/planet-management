@@ -73,7 +73,7 @@ var IKON = {
   log: 'M12 21a9 9 0 1 0-9-9M3 5v7h5M12 7v5l3 2', atur: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   daftar: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', bagi: 'M5 4h14v17H5zM9 4V3h6v1M9 10h6M9 14h6',
   artis: 'M12 14a3.5 3.5 0 0 0 3.5-3.5v-4a3.5 3.5 0 0 0-7 0v4A3.5 3.5 0 0 0 12 14zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6', lain: 'M5 12h.01M12 12h.01M19 12h.01',
-  kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', tambah: 'M12 5v14M5 12h14', tutup: 'M6 6l12 12M18 6L6 18'
+  kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', bawah: 'M6 9l6 6 6-6', tambah: 'M12 5v14M5 12h14', tutup: 'M6 6l12 12M18 6L6 18'
 };
 function ikon(nama) {
   var ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
@@ -191,6 +191,97 @@ function medan(label, input) {
   if (!input.id) input.id = 'm' + (++nomorMedan);
   return h('div', null, [h('label', { text: label, for: input.id }), input]);
 }
+
+// ---------- Pemilih tanggal, bulan, dan tahun ----------
+/**
+ * Buka kotak pemilih di bawah tombol `asal`.
+ * o = { nilai: 'YYYY-MM-DD' atau 'YYYY-MM' atau '', bulanSaja, kosong: teks tombol pengosong, pilih: fn(nilai) }
+ */
+function bukaPemilih(asal, o) {
+  var ini = hariIni(), p = (o.nilai || ini).split('-'), y = +p[0], m = +p[1], fokus = o.bulanSaja ? '' : o.nilai || ini;
+  var mode = o.bulanSaja ? 'bulan' : 'hari', awalTahun = y - 5;
+  var kotak = h('div', { class: 'pemilih', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.bulanSaja ? 'Pilih bulan dan tahun' : 'Pilih tanggal' });
+  var lapis = h('div', { class: 'lapis-pemilih' }, [kotak]);
+  function tutup() { lapis.remove(); window.removeEventListener('resize', letak); if (document.contains(asal)) asal.focus({ preventScroll: true }); }
+  function selesai(v) { tutup(); o.pilih(v); }
+  function letak() {
+    var a = asal.getBoundingClientRect(), w = kotak.offsetWidth, t = kotak.offsetHeight, W = document.documentElement.clientWidth, T = window.innerHeight;
+    kotak.style.left = Math.max(8, Math.min(a.left, W - w - 8)) + 'px';
+    kotak.style.top = Math.max(8, a.bottom + 6 + t <= T - 8 ? a.bottom + 6 : a.top - 6 - t >= 8 ? a.top - 6 - t : T - t - 8) + 'px';
+  }
+  function geser(n) {
+    if (mode === 'tahun') awalTahun += n * 12;
+    else if (mode === 'bulan') y += n;
+    else { m += n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } fokus = ''; }
+    gambar();
+  }
+  function panah(label, n) { return h('button', { type: 'button', class: 'btn ikon', 'aria-label': label, onclick: function () { geser(n); kotak.querySelector(n < 0 ? '.p-kepala button' : '.p-kepala button:last-child').focus(); } }, [ikon(n < 0 ? 'kiri' : 'kanan')]); }
+  function judul(teks, ke) {
+    return h('button', { type: 'button', class: 'p-judul', 'aria-label': (ke === 'bulan' ? 'Ganti bulan, sekarang ' : 'Ganti tahun, sekarang ') + teks, 'aria-expanded': mode === ke ? 'true' : 'false', onclick: function () {
+      mode = mode === ke && !(o.bulanSaja && ke === 'bulan') ? (o.bulanSaja ? 'bulan' : 'hari') : ke; awalTahun = y - 5; gambar(true);
+    } }, [teks, ikon('bawah')]);
+  }
+  function sel(teks, kelas, dipilih, fn, label) { return h('button', { type: 'button', class: kelas + (dipilih ? ' dipilih' : ''), 'aria-pressed': dipilih ? 'true' : 'false', 'aria-label': label, text: teks, onclick: fn }); }
+  function gambar(fokuskan) {
+    kosongkan(kotak);
+    var nama = { hari: 'Bulan', bulan: 'Tahun', tahun: '12 tahun' }[mode], grid, i;
+    kotak.appendChild(h('div', { class: 'p-kepala' }, [panah(nama + ' sebelumnya', -1), h('div', null, [judul(BULAN[m - 1], 'bulan'), judul(String(y), 'tahun')]), panah(nama + ' berikutnya', 1)]));
+    if (mode === 'hari') {
+      grid = h('div', { class: 'p-hari' }, HARI.map(function (n) { return h('span', { text: n }); }));
+      var mulai = 1 - (new Date(y, m - 1, 1).getDay() + 6) % 7, jml = new Date(y, m, 0).getDate(), n = Math.ceil((jml + 1 - mulai) / 7) * 7;
+      for (i = 0; i < n; i++) (function (d) {
+        var v = tglStr(d.getFullYear(), d.getMonth() + 1, d.getDate());
+        var b = sel(String(d.getDate()), (d.getMonth() + 1 !== m ? 'luar' : '') + (v === ini ? ' ini' : ''), v === o.nilai, function () { selesai(v); }, fmtTgl(v) + (v === ini ? ', hari ini' : ''));
+        b.dataset.v = v; grid.appendChild(b);
+      })(new Date(y, m - 1, mulai + i));
+    } else if (mode === 'bulan') {
+      grid = h('div', { class: 'p-tiga' }, BULAN.map(function (b, k) {
+        var v = y + '-' + pad(k + 1);
+        return sel(b.slice(0, 3), v === ini.slice(0, 7) ? 'ini' : '', o.bulanSaja ? v === o.nilai : k + 1 === m, function () { if (o.bulanSaja) return selesai(v); m = k + 1; mode = 'hari'; fokus = ''; gambar(true); }, b + ' ' + y);
+      }));
+    } else {
+      grid = h('div', { class: 'p-tiga' });
+      for (i = 0; i < 12; i++) (function (t) { grid.appendChild(sel(String(t), String(t) === ini.slice(0, 4) ? 'ini' : '', t === y, function () { y = t; mode = o.bulanSaja ? 'bulan' : 'hari'; fokus = ''; gambar(true); })); })(awalTahun + i);
+    }
+    kotak.appendChild(grid);
+    kotak.appendChild(h('div', { class: 'p-kaki' }, [o.kosong ? btn(o.kosong, 'kecil', function () { selesai(''); }) : null, btn(o.bulanSaja ? 'Bulan ini' : 'Hari ini', 'kecil', function () { selesai(o.bulanSaja ? ini.slice(0, 7) : ini); })]));
+    letak();
+    if (fokuskan) (fokus && kotak.querySelector('[data-v="' + fokus + '"]') || grid.querySelector('.dipilih') || grid.querySelector('button:not(.luar)')).focus({ preventScroll: true });
+  }
+  lapis.addEventListener('mousedown', function (e) { if (e.target === lapis) { e.preventDefault(); tutup(); } });
+  lapis.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.stopPropagation(); return tutup(); }
+    if (e.key === 'Tab') { // fokus tetap di dalam kotak
+      var l = kotak.querySelectorAll('button'), a = l[0], z = l[l.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      return;
+    }
+    var v = document.activeElement.dataset.v, k = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!v || !k) return;
+    e.preventDefault();
+    var q = v.split('-'), d = new Date(+q[0], +q[1] - 1, +q[2] + k);
+    y = d.getFullYear(); m = d.getMonth() + 1; fokus = tglStr(y, m, d.getDate()); gambar(true);
+  });
+  $('modals').appendChild(lapis); window.addEventListener('resize', letak);
+  gambar(true);
+}
+
+/** Isian tanggal ('YYYY-MM-DD') atau bulan ('YYYY-MM', o.bulanSaja). Dipakai seperti <input>: .value dan kejadian "change". */
+function isianTanggal(nilai, o) {
+  o = o || {};
+  var v = nilai || '', teks = h('span'), el = h('button', { type: 'button', class: 'isian-tgl', 'aria-haspopup': 'dialog', onclick: function () {
+    bukaPemilih(el, { nilai: v, bulanSaja: o.bulanSaja, kosong: o.kosong, pilih: function (x) { if (x === v) return; el.value = x; el.dispatchEvent(new Event('change')); } });
+  } }, [ikon('kalender'), teks, ikon('bawah')]);
+  function tulis() {
+    teks.textContent = !v ? o.kosong || 'Pilih tanggal' : o.bulanSaja ? BULAN[+v.slice(5) - 1] + ' ' + v.slice(0, 4) : fmtTgl(v);
+    el.setAttribute('aria-description', teks.textContent);
+  }
+  Object.defineProperty(el, 'value', { get: function () { return v; }, set: function (x) { v = x || ''; tulis(); } });
+  if (o.label) el.setAttribute('aria-label', o.label);
+  tulis();
+  return el;
+}
+
 function bagian(judul, isi) { return h('fieldset', { class: 'bagian' }, [h('legend', { text: judul })].concat(isi)); }
 
 // ---------- Login & ganti password ----------
@@ -332,7 +423,9 @@ function gambarKalender(box) {
   if (!S.hari || S.hari.slice(0, 7) !== awalan) S.hari = ini.slice(0, 7) === awalan ? ini : awalan + '-01';
 
   box.appendChild(h('div', { class: 'kepala' }, [
-    h('h1', { text: BULAN[m - 1] + ' ' + y }),
+    h('h1', null, [h('button', { type: 'button', class: 'judul-bulan', 'aria-haspopup': 'dialog', title: 'Pilih bulan dan tahun', onclick: function (ev) {
+      bukaPemilih(ev.currentTarget, { nilai: awalan, bulanSaja: true, pilih: function (v) { keBulan(+v.slice(0, 4), +v.slice(5)); } });
+    } }, [BULAN[m - 1] + ' ' + y, ikon('bawah')])]),
     h('div', { class: 'nav-bulan' }, [
       h('button', { class: 'btn ikon', type: 'button', 'aria-label': 'Bulan sebelumnya', onclick: function () { keBulan(y, m - 1); } }, [ikon('kiri')]),
       btn('Hari ini', '', function () { var n = new Date(); keBulan(n.getFullYear(), n.getMonth() + 1); }),
@@ -494,7 +587,8 @@ function tabDaftar(box) {
     S.events = r.events; kosongkan(box);
     var hasil = h('div');
     var cari = h('input', { type: 'search', placeholder: 'Nama acara, artis, alamat...', value: d.cari, oninput: function () { d.cari = cari.value; isi(); } });
-    var bulan = h('input', { type: 'month', value: d.bulan, onchange: function () { d.bulan = bulan.value; isi(); } });
+    var bulan = isianTanggal(d.bulan, { bulanSaja: true, kosong: 'Semua bulan' });
+    bulan.addEventListener('change', function () { d.bulan = bulan.value; isi(); });
     var jenis = pilihan([['', 'Semua jenis']].concat(Object.keys(S.jenis).map(function (k) { return [k, S.jenis[k].label]; })), d.jenis, { onchange: function () { d.jenis = jenis.value; d.layanan = ''; tabDaftar(box); } });
     var layanan = pilihan([['', 'Semua layanan'], ['videotron', 'Videotron'], ['lighting', 'Lighting'], ['dua', 'Videotron dan Lighting']], d.layanan, { onchange: function () { d.layanan = layanan.value; isi(); } });
     function terpilih() {
@@ -599,8 +693,8 @@ function isiFormJadwal(jenis, e, tglAwal, orkes, sr, daftarOrkes) {
     judul: h('input', { maxlength: 120, value: e ? e.judul : '' }),
     klien: h('input', { maxlength: 80, value: e ? e.klien : '' }),
     lokasi: h('input', { maxlength: 150, value: e ? e.lokasi : '' }),
-    mulai: h('input', { type: 'date', value: e ? e.tanggal_mulai : tglAwal || hariIni() }),
-    selesai: h('input', { type: 'date', value: e ? e.tanggal_selesai : tglAwal || hariIni() }),
+    mulai: isianTanggal(e ? e.tanggal_mulai : tglAwal || hariIni()),
+    selesai: isianTanggal(e ? e.tanggal_selesai : tglAwal || hariIni()),
     jm: h('input', { type: 'time', value: e ? e.jam_mulai : '' }),
     js: h('input', { type: 'time', value: e ? e.jam_selesai : '' }),
     detail: h('input', { maxlength: 150, value: e ? e.detail : '' }),
@@ -786,7 +880,7 @@ function formBayar(ev, lama, selesai) {
   var f = {
     untuk: pilihan([['dp', 'DP / uang muka'], ['pelunasan', 'Pelunasan'], ['lainnya', 'Pembayaran lainnya']], lama.length ? 'pelunasan' : 'dp'),
     jumlah: h('input', { type: 'number', min: 1, step: 1000, inputmode: 'numeric', value: lama.length ? sisa : '' }),
-    tanggal: h('input', { type: 'date', value: hariIni() }), dari: h('input', { maxlength: 80, value: ev.klien }), alamat: h('input', { maxlength: 150, value: ev.lokasi }),
+    tanggal: isianTanggal(hariIni()), dari: h('input', { maxlength: 80, value: ev.klien }), alamat: h('input', { maxlength: 150, value: ev.lokasi }),
     kop: pilihan(KOP, kopOtomatis(ev)), ket: h('input', { maxlength: 120 })
   };
   var ucap = h('p', { class: 'kecil-teks', style: 'margin-top:5px' }), er = h('div', { class: 'galat' });
@@ -882,7 +976,8 @@ function kecilkanFoto(file) {
 // ---------- Alat ----------
 function tabAlat(box) {
   var tgl = tabAlat.tgl || hariIni();
-  var inp = h('input', { type: 'date', 'aria-label': 'Lihat ketersediaan pada tanggal', value: tgl, onchange: function () { tabAlat.tgl = inp.value; tabAlat(box); } });
+  var inp = isianTanggal(tgl, { label: 'Lihat ketersediaan pada tanggal' });
+  inp.addEventListener('change', function () { tabAlat.tgl = inp.value; tabAlat(box); });
   api('alatList', { tanggal: tgl }).then(function (d) {
     kosongkan(box);
     box.appendChild(h('div', { class: 'kepala' }, [h('h1', { text: 'Alat' }), h('div', { class: 'tgl' }, [inp]),
