@@ -49,7 +49,7 @@ function hitungUntung_(r, anak, bayar, gaji, biaya) {
   }
   var keluar = [artis, vj, biaya].reduce(function (n, l) { return l.reduce(function (m, x) { return m + x.jumlah; }, n); }, 0);
   return {
-    id: r.id, jenis: r._jenis, judul: bukanArtis ? r.judul : r.detail + ': ' + r.judul, status: r.status,
+    id: r.id, jenis: r._jenis, teknis: parseJson_(r.teknis, {}), judul: bukanArtis ? r.judul : r.detail + ': ' + r.judul, status: r.status,
     tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
     masuk: masuk, sisa: bukanArtis ? Math.max(0, masuk - (bayar[r.id] || 0)) : 0,
     artis: artis, vj: vj, biaya: biaya.filter(function (b) { return b.jumlah > 0; }), keluar: keluar, untung: masuk - keluar,

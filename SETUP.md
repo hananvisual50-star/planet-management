@@ -10,7 +10,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Config.gs` | Konstanta, skema tab, pembaca Script Properties |
 | `Data.gs` | Baca/tulis Google Sheets, log, `setupAwal`, `setupOtomatis` |
 | `Auth.gs` | Hash password, login, sesi, kelola akun, `buatAdminPertama` |
-| `Jadwal.gs` | Validasi, izin, kalender, cek bentrok, daftar alat |
+| `Jadwal.gs` | Validasi, izin, kalender, cek bentrok |
 | `Nota.gs` | Nomor invoice dan kwitansi, pembayaran, foto bukti |
 | `Keuangan.gs` | Tagihan belum lunas, rekap bulanan, pengingat |
 | `dokumen.html`, `kop_rd.html`, `kop_pv.html` | Gambar kwitansi dan invoice (JPG/PDF) |
@@ -68,16 +68,15 @@ Buka URL → login `admin` dengan password sementara → aplikasi memaksa ganti 
 |---|---|
 | `admin` | Semua, kelola akun, log, pengaturan, backup |
 | `editor_orkes` | Jadwal **Orkes** & **Booking Talent** + nota-nya |
-| `editor_vl` | Jadwal **VL/Videotron** & **Sewa Alat** + nota-nya, kelola daftar alat |
-| `crew` | Hanya melihat kalender & alat. Harga disembunyikan dari crew |
+| `editor_vl` | Jadwal **Videotron, Lighting & Sound** + nota-nya |
+| `crew` | Hanya melihat kalender & daftar jadwal. Harga disembunyikan dari crew |
 
 Admin memakai tab **Pengaturan** untuk nama usaha, alamat, dan catatan kaki nota.
 
 ## Cara pakai singkat
 - **Kalender**: klik hari → lihat acara / tambah jadwal. Klik acara → detail, edit, hapus, nota.
-- **Bentrok**: saat simpan, sistem memeriksa crew yang sama, talent yang sama, dan alat melebihi stok pada tanggal/jam beririsan. Anda diberi peringatan dan boleh memilih tetap simpan. Jadwal berstatus `batal` tidak dihitung.
+- **Bentrok**: saat simpan, sistem memeriksa crew yang sama dan talent yang sama pada tanggal/jam beririsan. Anda diberi peringatan dan boleh memilih tetap simpan. Jadwal berstatus `batal` tidak dihitung.
 - **Pembayaran**: tombol *Pembayaran* di detail jadwal. *Catat uang masuk* membuat kwitansi bernomor `KW/YYYY/MM/0001`; *Buat invoice* memberi nomor `PP/YYYY/MM/0001`. Keduanya bisa dicetak, disimpan sebagai gambar, atau PDF. Foto bukti maksimal 5.
-- **Alat**: pilih tanggal untuk melihat stok, terpakai, dan sisa.
 
 ## Keamanan yang diterapkan
 - Password: SHA-256 + salt unik + pepper (rahasia di Script Properties), diputar 200 kali. Hash tidak pernah dikirim ke browser.

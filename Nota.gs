@@ -30,7 +30,7 @@ function daftarBayar_(idJadwal) {
 }
 
 function hasilTagihan_(user, r) {
-  return { event: keEvent_(r, user, petaAlat_()), pembayaran: daftarBayar_(r.id) };
+  return { event: keEvent_(r, user), pembayaran: daftarBayar_(r.id) };
 }
 
 /** Harga, pembayaran, dan sisa untuk satu jadwal. */
@@ -50,6 +50,7 @@ function aksiInvoiceBuat(user, p) {
     var row = ambilJadwal_(jenis, p.id);
     if (!row.harga) throw new AppError('Harga belum diisi. Ubah jadwal ini dan isi harganya dulu.');
     if (!row.nota_no) {
+      if (tanpaNota_(row)) throw new AppError('Acara sound saja belum memakai invoice.');
       row.nota_no = nomorBerikut_('nota');
       row.diubah = sekarang_();
       ubahBaris(JENIS[jenis].sheet, row._baris, row);
@@ -61,17 +62,19 @@ function aksiInvoiceBuat(user, p) {
   return hasilTagihan_(user, r);
 }
 
-/** Catat uang masuk dan buat nomor kwitansinya. Untuk artis: catat uang keluar, tanpa kwitansi. p = { jenis, id, data }. */
+/** Acara sound saja: kwitansi dan invoice menyusul memakai bentuk Planet Top Dangdut sendiri. */
+function tanpaNota_(r) { return r._jenis === 'vl' && soundSaja_(parseJson_(r.teknis, {})); }
+
+/** Catat uang masuk dan buat nomor kwitansinya. Untuk artis: catat uang keluar, tanpa kwitansi. Acara sound saja juga tanpa kwitansi. p = { jenis, id, data }. */
 function aksiBayarSimpan(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
   var d = p.data && typeof p.data === 'object' ? p.data : {};
-  var untuk = String(d.untuk || ''), biaya = !!JENIS[jenis].biaya, kop = biaya ? 'pp' : String(d.kop || '');
+  var untuk = String(d.untuk || ''), biaya = !!JENIS[jenis].biaya, kop = 'pp';
   if (UNTUK_BAYAR.indexOf(untuk) < 0) throw new AppError('Pilih pembayaran ini untuk apa.');
-  if (KOP.indexOf(kop) < 0) throw new AppError('Pilih bentuk kwitansi.');
   var b = {
     id: idBaru('B'), jenis: jenis, tanggal: tanggal_(d.tanggal, 'Tanggal bayar', true),
-    jumlah: angka_(d.jumlah, 'Jumlah uang', 1, 100000000000), untuk: untuk, kop: kop,
+    jumlah: angka_(d.jumlah, 'Jumlah uang', 1, 100000000000), untuk: untuk, kop: kop, kwitansi_no: '',
     terima_dari: teks_(d.terima_dari, 'Diterima dari', 80, !biaya), alamat: teks_(d.alamat, 'Alamat', 150, false),
     keterangan: teks_(d.keterangan, 'Keterangan', 120, false), dibuat_oleh: user.username, dibuat: sekarang_()
   };
@@ -82,12 +85,16 @@ function aksiBayarSimpan(user, p) {
     var sisa = row.harga - (petaBayar_()[row.id] || 0);
     if (b.jumlah > sisa) throw new AppError(sisa > 0 ? 'Jumlah uang lebih besar dari sisanya.' : 'Ini sudah lunas.');
     b.jadwal_id = row.id;
-    b.kwitansi_no = biaya ? '' : nomorBerikut_('kwitansi');
+    if (!biaya && !tanpaNota_(row)) {
+      b.kop = String(d.kop || '');
+      if (KOP.indexOf(b.kop) < 0) throw new AppError('Pilih bentuk kwitansi.');
+      b.kwitansi_no = nomorBerikut_('kwitansi');
+    }
     if (biaya) b.terima_dari = '';
     tambahBaris('pembayaran', b);
     return row;
   });
-  catatLog(user.username, 'catat_pembayaran', 'pembayaran', b.id, (biaya ? 'Bayaran artis ' + r.detail : 'Kwitansi ' + b.kwitansi_no) + ': ' + r.judul);
+  catatLog(user.username, 'catat_pembayaran', 'pembayaran', b.id, (biaya ? 'Bayaran artis ' + r.detail : b.kwitansi_no ? 'Kwitansi ' + b.kwitansi_no : 'Uang masuk') + ': ' + r.judul);
   var hasil = hasilTagihan_(user, r);
   hasil.baru = b.id;
   return hasil;
@@ -101,7 +108,7 @@ function aksiBayarHapus(user, p) {
     hapusBaris('pembayaran', x._baris);
     return x;
   });
-  catatLog(user.username, 'hapus_pembayaran', 'pembayaran', b.id, 'Hapus ' + (b.kwitansi_no ? 'kwitansi ' + b.kwitansi_no : 'catatan bayaran artis') + ' (' + b.jumlah + ')');
+  catatLog(user.username, 'hapus_pembayaran', 'pembayaran', b.id, 'Hapus ' + (b.kwitansi_no ? 'kwitansi ' + b.kwitansi_no : JENIS[b.jenis].biaya ? 'catatan bayaran artis' : 'catatan uang masuk') + ' (' + b.jumlah + ')');
   return hasilTagihan_(user, ambilJadwal_(b.jenis, b.jadwal_id));
 }
 
@@ -147,7 +154,7 @@ function aksiNotaUpload(user, p) {
     return row;
   });
   catatLog(user.username, 'upload_foto_nota', JENIS[jenis].sheet, r.id, 'Foto bukti: ' + r.judul);
-  return { event: keEvent_(r, user, petaAlat_()) };
+  return { event: keEvent_(r, user) };
 }
 
 /** Ambil satu foto (base64) berdasarkan urutan. File Drive tetap privat. */
@@ -178,5 +185,5 @@ function aksiNotaFotoHapus(user, p) {
   });
   try { DriveApp.getFileById(res.fid).setTrashed(true); } catch (e) { console.error('Foto tidak bisa dihapus: ' + e); }
   catatLog(user.username, 'hapus_foto_nota', JENIS[jenis].sheet, res.row.id, 'Hapus foto bukti: ' + res.row.judul);
-  return { event: keEvent_(res.row, user, petaAlat_()) };
+  return { event: keEvent_(res.row, user) };
 }

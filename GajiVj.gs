@@ -5,10 +5,10 @@
  * Sengaja terpisah: tidak ikut dihitung di menu Keuangan, dan tidak dikirim bersama data jadwal.
  */
 
-/** Jadwal videotron; jadwal vl yang hanya lighting tidak memakai VJ. */
+/** Jadwal vl yang hanya lighting atau sound tidak memakai VJ. */
 function pakaiVj_(r) {
   var t = parseJson_(r.teknis, {});
-  return !!t.videotron || !t.lighting;
+  return !!t.videotron || !(t.lighting || t.sound);
 }
 
 function petaGaji_() {

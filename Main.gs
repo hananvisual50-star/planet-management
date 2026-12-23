@@ -42,10 +42,6 @@ function rute_() {
   jadwalSimpan:   { fn: aksiJadwalSimpan, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   jadwalHapus:    { fn: aksiJadwalHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
-  alatList:       { fn: aksiAlatList },
-  alatSimpan:     { fn: aksiAlatSimpan, roles: ['admin', 'editor_vl'] },
-  alatHapus:      { fn: aksiAlatHapus, roles: ['admin', 'editor_vl'] },
-
   pembagianSimpan: { fn: aksiPembagianSimpan, roles: ['admin', 'editor_orkes'] },
 
   tabelOrkes:     { fn: aksiTabelOrkes, roles: ['admin', 'editor_orkes'] },

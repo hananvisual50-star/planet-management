@@ -146,13 +146,13 @@ function rincian(e, label) {
   if (e.jenis === 'vl') {
     if (t.videotron) r.push('Videotron' + (t.ukuran ? ' ukuran ' + t.ukuran : ''));
     if (t.lighting) r.push('Lighting' + (t.ket_lighting ? ': ' + t.ket_lighting : ''));
+    if (t.sound) r.push('Sound' + (t.ket_sound ? ': ' + t.ket_sound : ''));
     [['beam', 'Beam'], ['parled', 'Parled'], ['strobo', 'Strobo'], ['walwasher', 'Walwasher'], ['fresnel', 'Fresnel'], ['minibrute', 'Minibrute'], ['hazer', 'Hazer / smoke']]
       .forEach(function (f) { if (t[f[0]]) r.push(f[1] + ': ' + t[f[0]]); });
     if (t.rigging) r.push('Rigging' + (t.ket_rigging ? ': ' + t.ket_rigging : ''));
     if (t.genset) r.push('Genset');
   } else r.push(e.jenis === 'talent' ? (e.peran || 'Artis') + ': ' + e.detail : label);
   if (e.detail && e.jenis !== 'talent' && !e.sumber) r.push(e.detail);
-  (e.alat || []).forEach(function (a) { r.push(a.nama + ': ' + a.qty); });
   return r.length ? r : [label];
 }
 

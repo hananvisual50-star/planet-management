@@ -38,9 +38,9 @@ function aksiTabelOrkes(user, p) {
   artis.forEach(function (a) {
     if (talent.some(function (x) { return samaNama_(x.detail, a.detail) && tabrakan(a, x); })) bentrok[a.id] = ['artis'];
   });
-  var am = petaAlat_(), bm = petaBayar_(), out = {
+  var bm = petaBayar_(), out = {
     bulan: bulan, ada: Object.keys(bulanAda).sort(), bentrok: bentrok, booking: bulan.length === 7 ? bookingBulan_(bulan) : [],
-    events: tampil.concat(artis).map(function (r) { return keEvent_(r, user, am, bm); })
+    events: tampil.concat(artis).map(function (r) { return keEvent_(r, user, bm); })
   };
   if (user.role === 'admin') {
     out.biaya = {};

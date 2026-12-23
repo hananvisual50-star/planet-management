@@ -178,6 +178,7 @@ function setupAwal() {
   Object.keys(CONFIG_DEFAULT).forEach(function (k) {
     if (!ada[k]) tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] });
   });
+  pindahkanSewa_();
   PropertiesService.getScriptProperties().setProperty('SKEMA_VERSI', String(APP.SKEMA));
   Logger.log('Setup tab selesai.');
 }

@@ -362,11 +362,6 @@ dl.rinci dd{margin:0;overflow-wrap:anywhere;font-weight:500}
 .pilih-jenis{display:grid;gap:8px;padding-bottom:18px}
 .pilih-jenis button{display:flex;align-items:center;gap:12px;border:1px solid var(--garis);border-left:4px solid var(--w);background:#fff;border-radius:var(--rk);padding:12px 14px;min-height:52px;font-weight:600;cursor:pointer;text-align:left}
 .pilih-jenis button:hover{border-color:var(--w)}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.chips span{background:var(--utama-muda);border-radius:99px;padding:4px 5px 4px 14px;font-size:14px;font-weight:600;display:inline-flex;gap:8px;align-items:center}
-.chips span button{border:0;background:#fff;border-radius:50%;width:28px;height:28px;line-height:1;cursor:pointer;padding:0;font-size:17px}
-.alat-tambah{display:grid;grid-template-columns:1fr 84px auto;gap:8px}
-.alat-tambah .btn{min-height:44px}
 .baris-btn{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .pratinjau{width:100%;height:62vh;border:1px solid var(--garis);border-radius:var(--rk)}
 .foto-img{max-width:100%;border-radius:var(--rk)}
@@ -418,8 +413,8 @@ dl.rinci dd{margin:0;overflow-wrap:anywhere;font-weight:500}
   .isi{margin-left:0;padding:18px 14px 96px}
   .kepala{gap:8px;margin-bottom:14px}
   #toast{bottom:84px;width:max-content}
-  .saring{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding-inline:14px;scrollbar-width:none}
-  .saring button{flex:none}
+  .saring{display:grid;grid-template-columns:1fr 1fr}
+  .saring span{margin-left:auto}
   .sel{min-height:62px;padding:3px;gap:2px}
   .chip{height:7px;font-size:0;padding:0;border:0;border-radius:4px;background:var(--w);flex:none}
   .chip.batal{background:var(--garis-kuat)}
