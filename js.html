@@ -8,7 +8,7 @@ var HARI = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
 var S = { token: null, user: null, config: {}, jenis: {}, edit: [], bulan: null, events: [], tab: 'kalender', hari: null, sembunyi: {}, kop: {}, ringkas: null, periode: null, uang: { tab: 'tagihan', bulan: null }, bagi: { tab: 'kartu', bulan: '' }, artis: { bulan: '', cari: '' }, daftar: { cari: '', jenis: '', bulan: '' } };
 var STATUS = { pasti: 'Pasti', tentatif: 'Belum pasti', batal: 'Batal' };
 var WAKTU = { PAGI: 'Pagi', SIANG: 'Siang', MALAM: 'Malam' };
-var PERAN = { admin: 'Admin', editor_orkes: 'Pengurus Orkes & Artis', editor_vl: 'Pengurus Videotron, Lighting & Sound', crew: 'Kru (hanya melihat)' };
+var PERAN = { admin: 'Admin', editor_orkes: 'Pengurus Orkes & Artis', editor_vl: 'Pengurus Videotron, Lighting & Sound', vj: 'VJ (videotron dan gajinya sendiri)', crew: 'Kru (hanya melihat)' };
 var TUGAS = [['pemain', 'Pemain'], ['shooting', 'Shooting'], ['panggung', 'Rigging'], ['sound', 'Sound'], ['lighting', 'Lighting'], ['pagar', 'Pagar'], ['drum', 'Drum'], ['led', 'LED / Videotron']];
 var FASILITAS = [['beam', 'Beam'], ['parled', 'Parled'], ['strobo', 'Strobo'], ['walwasher', 'Walwasher'], ['fresnel', 'Fresnel'], ['minibrute', 'Minibrute'], ['hazer', 'Hazer / smoke']];
 /** Isi jadwal vl: kode di teknis, nama, warna, isian keterangannya. Sama urutannya dengan LAYANAN di Config.gs. */
@@ -167,8 +167,8 @@ function layananDi(e) {
 function labelAcara(e) { return e.jenis === 'vl' ? layananDi(e).map(function (x) { return x[1]; }).join(', ').replace(/, ([^,]*)$/, ' & $1') : S.jenis[e.jenis].label; }
 function warnaAcara(e) { return e.jenis === 'vl' ? layananDi(e)[0][2] : S.jenis[e.jenis].warna; }
 /** Pilihan di layar: [kode, nama, warna]. Acara gabungan masuk ke setiap layanannya. */
-function kelompokAcara() { return LAYANAN.concat([['orkes', S.jenis.orkes.label, S.jenis.orkes.warna]]); }
-function kelompokDari(e) { return e.jenis === 'vl' ? layananDi(e).map(function (x) { return x[0]; }) : [e.jenis]; }
+function kelompokAcara() { return S.user.role === 'vj' ? [LAYANAN[0]] : LAYANAN.concat([['orkes', S.jenis.orkes.label, S.jenis.orkes.warna]]); }
+function kelompokDari(e) { return S.user.role === 'vj' ? ['videotron'] : e.jenis === 'vl' ? layananDi(e).map(function (x) { return x[0]; }) : [e.jenis]; }
 /** Acara sound saja belum punya bentuk kwitansi dan invoice. */
 function tanpaNota(e) { var t = e.teknis || {}; return e.jenis === 'vl' && !!t.sound && !t.videotron && !t.lighting; }
 function statusBayar(e) {
@@ -444,11 +444,11 @@ function kerangka() {
   var admin = S.user.role === 'admin', tabs = [['kalender', 'Kalender', 'Jadwal'], ['daftar', 'Daftar', 'Jadwal']];
   if (bisaOrkes()) tabs.push(['bagi', 'Tabel orkes', 'Jadwal'], ['artis', 'Artis & MC', 'Jadwal']);
   if (S.edit.length) tabs.push(['uang', 'Keuangan', 'Uang']);
-  if (admin) tabs.push(['vj', 'Gaji VJ', 'Uang']);
+  if (admin || S.user.role === 'vj') tabs.push(['vj', admin ? 'Gaji VJ' : 'Gaji saya', 'Uang']);
   if (admin) tabs.push(['user', 'Akun', 'Lainnya'], ['log', 'Riwayat', 'Lainnya'], ['atur', 'Pengaturan', 'Lainnya']);
   // Di HP hanya muat 5 tombol: sisanya masuk "Lainnya"
   var batas = tabs.length > 5 ? 4 : 5;
-  var depan = ['kalender', 'daftar', 'bagi', 'uang', 'artis'].filter(function (k) { return tabs.some(function (t) { return t[0] === k; }); }).slice(0, batas), grup = '';
+  var depan = ['kalender', 'daftar', 'bagi', 'uang', 'artis', 'vj'].filter(function (k) { return tabs.some(function (t) { return t[0] === k; }); }).slice(0, batas), grup = '';
   function diLain(t) { return depan.indexOf(t[0]) < 0; }
   function buka(t) { S.tab = t; kerangka(); window.scrollTo(0, 0); }
   var menu = h('nav', { class: 'menu', 'aria-label': 'Menu utama' }, tabs.reduce(function (hasil, t) {
@@ -842,9 +842,10 @@ function tabVj(box) {
       (per[e.vj] = per[e.vj] || []).push(e);
     });
     var tampil = d.vj.filter(function (v) { return v.aktif || per[v.nama]; });
-    box.appendChild(h('div', { class: 'kepala' }, [h('h1', { text: 'Gaji VJ' }), pilihBulan(d.bulan, 'Bulan gaji', function (b) { S.vjBulan = b; ulang(); }),
-      h('button', { class: 'btn', type: 'button', onclick: function () { formVj(null, ulang); } }, [ikon('tambah'), 'VJ'])]));
-    box.appendChild(angkaBesar([['Belum dibayar', rp(belum)], ['Sudah dibayar', rp(sudah)], ['Acara videotron', String(d.acara.length)]]));
+    var atur = S.user.role === 'admin'; // akun VJ hanya melihat
+    box.appendChild(h('div', { class: 'kepala' }, [h('h1', { text: atur ? 'Gaji VJ' : 'Gaji saya' }), pilihBulan(d.bulan, 'Bulan gaji', function (b) { S.vjBulan = b; ulang(); }),
+      atur ? h('button', { class: 'btn', type: 'button', onclick: function () { formVj(null, ulang); } }, [ikon('tambah'), 'VJ']) : null]));
+    box.appendChild(angkaBesar([['Belum dibayar', rp(belum)], ['Sudah dibayar', rp(sudah)], [atur ? 'Acara videotron' : 'Acara saya', String(d.acara.length)]]));
     if (d.lain.length) box.appendChild(h('div', { class: 'peringatan', style: 'margin:14px 0 0' }, [h('p', { text: 'Masih ada gaji yang belum dibayar di bulan lain:' }),
       h('div', { class: 'baris-btn', style: 'margin-top:8px' }, d.lain.map(function (l) {
         return btn(BULAN[+l.bulan.slice(5) - 1] + ' ' + l.bulan.slice(0, 4) + ': ' + rp(l.total), 'kecil', function () { S.vjBulan = l.bulan; ulang(); });
@@ -853,20 +854,21 @@ function tabVj(box) {
       return h('div', { class: 'baris-bayar' }, [h('div', null, [h('b', { text: e.judul }), e.status !== 'pasti' ? lencana(e.status) : null, h('div', { class: 'kecil-teks', text: rentangTgl(e) + (e.lokasi ? ', ' + e.lokasi : '') }),
         e.vj ? h('div', { class: 'nominal' }, [h('b', { text: e.gaji ? rp(e.gaji) : 'Gaji belum diisi' }), (e.dibayar_tgl ? ' dibayar ' + fmtTgl(e.dibayar_tgl) : '') + (e.catatan ? ' (' + e.catatan + ')' : '')]) : null])].concat(tombol));
     }
-    if (!tampil.length) box.appendChild(h('div', { class: 'kartu', style: 'margin-top:16px' }, [h('p', { class: 'kosong-pesan', text: 'Daftar VJ masih kosong. Tambahkan nama VJ dulu, lalu pilih acaranya.' }), btn('Tambah VJ', 'pri', function () { formVj(null, ulang); })]));
+    if (!tampil.length && !atur) box.appendChild(h('div', { class: 'kartu', style: 'margin-top:16px' }, [h('p', { class: 'kosong-pesan', text: 'Belum ada gaji atas nama akun ini. Minta admin memeriksa nama VJ-nya.' })]));
+    else if (!tampil.length) box.appendChild(h('div', { class: 'kartu', style: 'margin-top:16px' }, [h('p', { class: 'kosong-pesan', text: 'Daftar VJ masih kosong. Tambahkan nama VJ dulu, lalu pilih acaranya.' }), btn('Tambah VJ', 'pri', function () { formVj(null, ulang); })]));
     box.appendChild(h('div', { class: 'daftar lebar', style: 'margin-top:16px' }, tampil.map(function (v) {
       var isi = per[v.nama] || [], utang = isi.filter(function (e) { return e.gaji && !e.dibayar_tgl; }), semua = 0, sisa = 0;
       isi.forEach(function (e) { semua += e.gaji; if (!e.dibayar_tgl) sisa += e.gaji; });
       return h('article', { class: 'kartu gaji-vj' }, [h('h2', null, [v.nama, v.luar ? lencana('nihil', 'Dari luar') : null, sisa ? lencana('tentatif', 'Belum dibayar') : semua ? lencana('baik', 'Sudah dibayar') : null]),
         h('p', { class: 'kecil-teks', text: isi.length ? isi.length + ' acara, total ' + rp(semua) + (sisa && sisa !== semua ? ', belum dibayar ' + rp(sisa) : '') : 'Belum ada acara di ' + diBulan(d.bulan) + '.' })].concat(isi.map(function (e) {
-          return baris(e, [e.dibayar_tgl ? btn('Batal bayar', 'kecil', function () {
+          return baris(e, !atur ? [] : [e.dibayar_tgl ? btn('Batal bayar', 'kecil', function () {
             konfirmasi('Tandai gaji ' + v.nama + ' untuk "' + e.judul + '" sebagai belum dibayar?', 'Ya, belum dibayar', function () { api('gajiBatal', { id: e.id }).then(function () { toast('Ditandai belum dibayar.'); ulang(); }).catch(galat); });
           }) : btn('Ubah', 'kecil', function () { formGaji(e, tampil, ulang); })]);
         }), [h('div', { class: 'baris-btn' }, [
-          utang.length ? btn('Bayar gaji', 'pri kecil', function () { formBayarGaji(v.nama, utang, d.hariIni, ulang); }) : null,
-          kosong.length && v.aktif ? btn('Pilih acara', utang.length ? 'kecil' : 'pri kecil', function () { formPilihAcara(v, kosong, ulang); }) : null,
-          semua ? btn('Kirim rincian ke WhatsApp', 'kecil', function () { kirimWA(pesanGaji(v.nama, d.bulan, isi.filter(function (e) { return e.gaji; })), v.hp); }) : null,
-          btn('Ubah VJ', 'kecil', function () { formVj(v, ulang); })])]));
+          atur && utang.length ? btn('Bayar gaji', 'pri kecil', function () { formBayarGaji(v.nama, utang, d.hariIni, ulang); }) : null,
+          atur && kosong.length && v.aktif ? btn('Pilih acara', utang.length ? 'kecil' : 'pri kecil', function () { formPilihAcara(v, kosong, ulang); }) : null,
+          atur && semua ? btn('Kirim rincian ke WhatsApp', 'kecil', function () { kirimWA(pesanGaji(v.nama, d.bulan, isi.filter(function (e) { return e.gaji; })), v.hp); }) : null,
+          atur ? btn('Ubah VJ', 'kecil', function () { formVj(v, ulang); }) : null])]));
     })));
     if (kosong.length) box.appendChild(h('section', { class: 'kartu', style: 'margin-top:16px' }, [h('h2', { text: 'Acara yang belum ada VJ-nya (' + kosong.length + ')' })].concat(kosong.map(function (e) {
       return baris(e, tampil.length ? [btn('Pilih VJ', 'kecil', function () { formGaji(e, tampil, ulang); })] : []);
@@ -950,11 +952,12 @@ function tabDaftar(box) {
     S.events = r.events; kosongkan(box);
     var hasil = h('div');
     var cari = h('input', { type: 'search', 'aria-label': 'Cari jadwal', placeholder: 'Cari nama acara, artis, alamat...', value: d.cari, oninput: function () { d.cari = cari.value; isi(); } });
-    var jenis = pilihan([['', 'Semua jenis']].concat(kelompokAcara()).concat([['talent', S.jenis.talent.label]]), d.jenis, { 'aria-label': 'Jenis acara', onchange: function () { d.jenis = jenis.value; isi(); } });
+    var jenis = pilihan([['', 'Semua jenis']].concat(kelompokAcara()).concat(bisaOrkes() ? [['talent', S.jenis.talent.label]] : []), d.jenis, { 'aria-label': 'Jenis acara', onchange: function () { d.jenis = jenis.value; isi(); } });
     function terpilih() {
       var q = d.cari.trim().toLowerCase();
       return S.events.filter(function (e) {
         var t = e.teknis || {};
+        if (e.jenis === 'talent' && (S.user.role === 'crew' || S.user.role === 'vj')) return false;
         if (d.jenis && kelompokDari(e).indexOf(d.jenis) < 0) return false;
         return !q || [e.judul, e.klien, e.lokasi, e.detail, e.crew.join(' '), t.pemain, e.jenis === 'orkes' ? artisDi(e.id).map(function (a) { return a.detail; }).join(' ') : ''].join(' ').toLowerCase().indexOf(q) >= 0;
       });

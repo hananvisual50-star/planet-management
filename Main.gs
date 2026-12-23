@@ -62,7 +62,7 @@ function rute_() {
   notaFotoGet:    { fn: aksiNotaFotoGet, roles: ['admin', 'editor_orkes', 'editor_vl'] },
   notaFotoHapus:  { fn: aksiNotaFotoHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
-  gajiList:       { fn: aksiGajiList, roles: ADMIN },
+  gajiList:       { fn: aksiGajiList, roles: ['admin', 'vj'] }, // VJ hanya menerima gajinya sendiri
   gajiSimpan:     { fn: aksiGajiSimpan, roles: ADMIN },
   gajiBayar:      { fn: aksiGajiBayar, roles: ADMIN },
   gajiBatal:      { fn: aksiGajiBatal, roles: ADMIN },

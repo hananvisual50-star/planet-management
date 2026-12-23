@@ -70,4 +70,4 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").
 
 ## Hak peran
-`admin` semua | `editor_orkes` Orkes+Talent | `editor_vl` Videotron, Lighting & Sound | `crew` hanya melihat (tanpa harga).
+`admin` semua | `editor_orkes` Orkes+Talent | `editor_vl` Videotron, Lighting & Sound (`editor_orkes` tidak melihat harga jadwal vl, nomor WhatsApp tetap) | `vj` hanya jadwal videotron dan gajinya sendiri (nama akun = nama VJ, tanpa harga dan nomor WhatsApp) | `crew` hanya melihat (tanpa harga).

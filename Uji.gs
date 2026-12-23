@@ -54,6 +54,9 @@ function aksiPeriksaSistem(user) {
         aksiGajiSimpan(user, { id: d.vl, vj: 'Uji', gaji: 250000 });
         aksiGajiBayar(user, { ids: [d.vl], tanggal: hariIni_(), total: 250000 });
         aksiGajiBatal(user, { id: d.vl });
+        var g = aksiGajiList({ role: 'vj', username: 'uji' }, { bulan: '' }), x = aksiGajiList({ role: 'vj', username: 'lain' }, { bulan: '' });
+        harus(g.acara.length === 1 && !x.acara.length && !x.vj.length, 'Akun VJ melihat gaji yang salah.');
+        harus(aksiJadwalList({ role: 'vj' }, { semua: true }).events.every(function (e) { return e.jenis === 'vl' && e.harga === undefined && e.hp === undefined; }), 'Akun VJ melihat terlalu banyak.');
       });
       langkah('Sound saja, dan pindahan Sewa Alat', function () {
         var tgl = hariIni_(), s = aksiJadwalSimpan(user, { jenis: 'vl', paksa: true, data: { judul: 'Uji sound', tanggal_mulai: tgl, harga: 500000, teknis: { sound: true } } }).id;

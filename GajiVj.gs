@@ -1,5 +1,6 @@
 /**
- * GajiVj.gs — gaji VJ per acara videotron. Hanya admin (lihat rute_ di Main.gs).
+ * GajiVj.gs — gaji VJ per acara videotron. Diatur admin; akun VJ hanya melihat gajinya sendiri
+ * (nama akunnya harus sama dengan nama VJ, huruf besar/kecil tidak dibedakan).
  * Satu jadwal videotron = satu VJ = paling banyak satu baris di tab gaji_vj. Besar gaji bisa berbeda tiap acara.
  * Dibayar per acara atau beberapa acara sekaligus. dibayar_tgl kosong = belum dibayar.
  * Sengaja terpisah: tidak ikut dihitung di menu Keuangan, dan tidak dikirim bersama data jadwal.
@@ -85,8 +86,11 @@ function aksiGajiPilih(user, p) {
 function aksiGajiList(user, p) {
   var bulan = cekPeriode_(p.bulan);
   var gaji = petaGaji_(), acara = [], lain = {};
+  var sendiri = user.role === 'vj' ? String(user.username).toLowerCase() : ''; // kosong = semua VJ
+  function milik(nama) { return !sendiri || String(nama).toLowerCase() === sendiri; }
   bacaTabel(JENIS.vl.sheet).forEach(function (r) {
     var g = gaji[r.id], bln = r.tanggal_mulai.slice(0, 7);
+    if (sendiri && !(g && milik(g.vj))) return;
     if (r.status === 'batal' ? !(g && g.dibayar_tgl) : !g && !pakaiVj_(r)) return;
     if (diPeriode_(bln, bulan)) {
       acara.push({
@@ -103,7 +107,7 @@ function aksiGajiList(user, p) {
   return {
     bulan: bulan, hariIni: hariIni_(), acara: acara.sort(urutWaktu_),
     lain: Object.keys(lain).sort().map(function (b) { return lain[b]; }),
-    vj: daftarVj_(Object.keys(gaji).map(function (k) { return gaji[k]; }))
+    vj: daftarVj_(Object.keys(gaji).map(function (k) { return gaji[k]; })).filter(function (v) { return milik(v.nama); })
   };
 }
 
