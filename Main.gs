@@ -14,6 +14,7 @@ function doGet() {
 
 /** Dipakai index.html: <?!= include('css') ?> */
 function include(nama) {
+  if (['css', 'logo', 'dokumen', 'js'].indexOf(nama) < 0) throw new AppError('Halaman tidak dikenal.');
   return HtmlService.createHtmlOutputFromFile(nama).getContent();
 }
 
@@ -26,68 +27,68 @@ function include(nama) {
 function rute_() {
   var ADMIN = ['admin'], EDITOR = ['admin', 'editor_orkes', 'editor_vl'];
   return {
-  login:          { publik: true, fn: aksiLogin },
-  lupaMinta:      { publik: true, fn: aksiLupaMinta },
-  lupaGanti:      { publik: true, fn: aksiLupaGanti },
-  logout:         { fn: aksiLogout, bolehWajib: true },
-  me:             { fn: aksiMe, bolehWajib: true },
-  gantiPassword:  { fn: aksiGantiPassword, bolehWajib: true },
+  login:          { publik: true, fn: aksiLogin_ },
+  lupaMinta:      { publik: true, fn: aksiLupaMinta_ },
+  lupaGanti:      { publik: true, fn: aksiLupaGanti_ },
+  logout:         { fn: aksiLogout_, bolehWajib: true },
+  me:             { fn: aksiMe_, bolehWajib: true },
+  gantiPassword:  { fn: aksiGantiPassword_, bolehWajib: true },
 
-  pushKunci:      { fn: aksiPushKunci },
-  pushDaftar:     { fn: aksiPushDaftar },
-  pushLepas:      { fn: aksiPushLepas },
-  pushCoba:       { fn: aksiPushCoba },
+  pushKunci:      { fn: aksiPushKunci_ },
+  pushDaftar:     { fn: aksiPushDaftar_ },
+  pushLepas:      { fn: aksiPushLepas_ },
+  pushCoba:       { fn: aksiPushCoba_ },
 
-  kalender:       { fn: aksiKalender },
-  jadwalList:     { fn: aksiJadwalList },
-  saran:          { fn: aksiSaran, roles: EDITOR },
-  jadwalSimpan:   { fn: aksiJadwalSimpan, roles: ['admin', 'editor_orkes', 'editor_vl'] },
-  jadwalHapus:    { fn: aksiJadwalHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  kalender:       { fn: aksiKalender_ },
+  jadwalList:     { fn: aksiJadwalList_ },
+  saran:          { fn: aksiSaran_, roles: EDITOR },
+  jadwalSimpan:   { fn: aksiJadwalSimpan_, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  jadwalHapus:    { fn: aksiJadwalHapus_, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
-  pembagianSimpan: { fn: aksiPembagianSimpan, roles: ['admin', 'editor_orkes'] },
+  pembagianSimpan: { fn: aksiPembagianSimpan_, roles: ['admin', 'editor_orkes'] },
 
-  tabelOrkes:     { fn: aksiTabelOrkes, roles: ['admin', 'editor_orkes'] },
-  artisTabel:     { fn: aksiArtisTabel, roles: ['admin', 'editor_orkes'] },
-  artisTambah:    { fn: aksiArtisTambah, roles: ['admin', 'editor_orkes'] },
-  artisUbah:      { fn: aksiArtisUbah, roles: ['admin', 'editor_orkes'] },
-  artisHapus:     { fn: aksiArtisHapus, roles: ['admin', 'editor_orkes'] },
-  bookingSimpan:  { fn: aksiBookingSimpan, roles: ['admin', 'editor_orkes'] },
+  tabelOrkes:     { fn: aksiTabelOrkes_, roles: ['admin', 'editor_orkes'] },
+  artisTabel:     { fn: aksiArtisTabel_, roles: ['admin', 'editor_orkes'] },
+  artisTambah:    { fn: aksiArtisTambah_, roles: ['admin', 'editor_orkes'] },
+  artisUbah:      { fn: aksiArtisUbah_, roles: ['admin', 'editor_orkes'] },
+  artisHapus:     { fn: aksiArtisHapus_, roles: ['admin', 'editor_orkes'] },
+  bookingSimpan:  { fn: aksiBookingSimpan_, roles: ['admin', 'editor_orkes'] },
 
-  tagihanList:    { fn: aksiTagihanList, roles: EDITOR },
-  rekap:          { fn: aksiRekap, roles: EDITOR },
-  tagihan:        { fn: aksiTagihan, roles: EDITOR },
-  invoiceBuat:    { fn: aksiInvoiceBuat, roles: EDITOR },
-  bayarSimpan:    { fn: aksiBayarSimpan, roles: EDITOR },
-  bayarHapus:     { fn: aksiBayarHapus, roles: EDITOR },
-  kopGambar:      { fn: aksiKopGambar, roles: EDITOR },
-  notaUpload:     { fn: aksiNotaUpload, roles: ['admin', 'editor_orkes', 'editor_vl'] },
-  notaFotoGet:    { fn: aksiNotaFotoGet, roles: ['admin', 'editor_orkes', 'editor_vl'] },
-  notaFotoHapus:  { fn: aksiNotaFotoHapus, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  tagihanList:    { fn: aksiTagihanList_, roles: EDITOR },
+  rekap:          { fn: aksiRekap_, roles: EDITOR },
+  tagihan:        { fn: aksiTagihan_, roles: EDITOR },
+  invoiceBuat:    { fn: aksiInvoiceBuat_, roles: EDITOR },
+  bayarSimpan:    { fn: aksiBayarSimpan_, roles: EDITOR },
+  bayarHapus:     { fn: aksiBayarHapus_, roles: EDITOR },
+  kopGambar:      { fn: aksiKopGambar_, roles: EDITOR },
+  notaUpload:     { fn: aksiNotaUpload_, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  notaFotoGet:    { fn: aksiNotaFotoGet_, roles: ['admin', 'editor_orkes', 'editor_vl'] },
+  notaFotoHapus:  { fn: aksiNotaFotoHapus_, roles: ['admin', 'editor_orkes', 'editor_vl'] },
 
-  gajiList:       { fn: aksiGajiList, roles: ['admin', 'vj'] }, // VJ hanya menerima gajinya sendiri
-  gajiSimpan:     { fn: aksiGajiSimpan, roles: ADMIN },
-  gajiBayar:      { fn: aksiGajiBayar, roles: ADMIN },
-  gajiBatal:      { fn: aksiGajiBatal, roles: ADMIN },
-  gajiPilih:      { fn: aksiGajiPilih, roles: ADMIN },
-  vjSimpan:       { fn: aksiVjSimpan, roles: ADMIN },
+  gajiList:       { fn: aksiGajiList_, roles: ['admin', 'vj'] }, // VJ hanya menerima gajinya sendiri
+  gajiSimpan:     { fn: aksiGajiSimpan_, roles: ADMIN },
+  gajiBayar:      { fn: aksiGajiBayar_, roles: ADMIN },
+  gajiBatal:      { fn: aksiGajiBatal_, roles: ADMIN },
+  gajiPilih:      { fn: aksiGajiPilih_, roles: ADMIN },
+  vjSimpan:       { fn: aksiVjSimpan_, roles: ADMIN },
 
-  untungList:     { fn: aksiUntungList, roles: ADMIN },
-  biayaList:      { fn: aksiBiayaList, roles: ADMIN },
-  biayaTambah:    { fn: aksiBiayaTambah, roles: ADMIN },
-  biayaHapus:     { fn: aksiBiayaHapus, roles: ADMIN },
+  untungList:     { fn: aksiUntungList_, roles: ADMIN },
+  biayaList:      { fn: aksiBiayaList_, roles: ADMIN },
+  biayaTambah:    { fn: aksiBiayaTambah_, roles: ADMIN },
+  biayaHapus:     { fn: aksiBiayaHapus_, roles: ADMIN },
 
-  userList:       { fn: aksiUserList, roles: ADMIN },
-  userSimpan:     { fn: aksiUserSimpan, roles: ADMIN },
-  userReset:      { fn: aksiUserReset, roles: ADMIN },
+  userList:       { fn: aksiUserList_, roles: ADMIN },
+  userSimpan:     { fn: aksiUserSimpan_, roles: ADMIN },
+  userReset:      { fn: aksiUserReset_, roles: ADMIN },
 
-  logList:        { fn: aksiLogList, roles: ADMIN },
-  configSimpan:   { fn: aksiConfigSimpan, roles: ADMIN },
-  backupSekarang: { fn: aksiBackupSekarang, roles: ADMIN },
-  salinanList:    { fn: aksiSalinanList, roles: ADMIN },
-  salinanNyala:   { fn: aksiSalinanNyala, roles: ADMIN },
-  salinanPeriksa: { fn: aksiSalinanPeriksa, roles: ADMIN },
-  salinanPulihkan: { fn: aksiSalinanPulihkan, roles: ADMIN },
-  periksaSistem:  { fn: aksiPeriksaSistem, roles: ADMIN }
+  logList:        { fn: aksiLogList_, roles: ADMIN },
+  configSimpan:   { fn: aksiConfigSimpan_, roles: ADMIN },
+  backupSekarang: { fn: aksiBackupSekarang_, roles: ADMIN },
+  salinanList:    { fn: aksiSalinanList_, roles: ADMIN },
+  salinanNyala:   { fn: aksiSalinanNyala_, roles: ADMIN },
+  salinanPeriksa: { fn: aksiSalinanPeriksa_, roles: ADMIN },
+  salinanPulihkan: { fn: aksiSalinanPulihkan_, roles: ADMIN },
+  periksaSistem:  { fn: aksiPeriksaSistem_, roles: ADMIN }
   };
 }
 
@@ -101,7 +102,7 @@ function api(aksi, token, payload) {
     var p = payload && typeof payload === 'object' ? payload : {};
     var user = null;
     if (!rute.publik) {
-      user = periksaSesi(token);
+      user = periksaSesi_(token);
       if (user.wajibGanti && !rute.bolehWajib) throw new AppError('Ganti kata sandi Anda dulu.', 'GANTI');
       if (rute.roles && rute.roles.indexOf(user.role) < 0) throw new AppError('Akun Anda tidak boleh melakukan ini.');
     }
@@ -113,20 +114,20 @@ function api(aksi, token, payload) {
   }
 }
 
-function aksiLogList() {
-  return { log: bacaTabel('activity_log').slice(-200).reverse() };
+function aksiLogList_() {
+  return { log: bacaTabel_('activity_log').slice(-200).reverse() };
 }
 
-function aksiConfigSimpan(user, p) {
+function aksiConfigSimpan_(user, p) {
   var batas = { nama_usaha: 80, alamat: 200, telepon: 40, catatan_nota: 300, rd_alamat: 200, rd_kontak: 120, pv_alamat: 200, pv_kontak: 120 };
-  denganKunci(function () {
+  denganKunci_(function () {
     Object.keys(batas).forEach(function (k) {
       if (!(k in p)) return;
       var v = teks_(p[k], k, batas[k], k === 'nama_usaha');
-      var r = cariId('app_config', 'kunci', k);
-      if (r) { r.isi = v; ubahBaris('app_config', r._baris, r); } else tambahBaris('app_config', { kunci: k, isi: v });
+      var r = cariId_('app_config', 'kunci', k);
+      if (r) { r.isi = v; ubahBaris_('app_config', r._baris, r); } else tambahBaris_('app_config', { kunci: k, isi: v });
     });
   });
-  catatLog(user.username, 'ubah_pengaturan', 'app_config', '', 'Pengaturan usaha diubah');
-  return { config: bacaConfig() };
+  catatLog_(user.username, 'ubah_pengaturan', 'app_config', '', 'Pengaturan usaha diubah');
+  return { config: bacaConfig_() };
 }

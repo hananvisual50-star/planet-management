@@ -11,8 +11,13 @@ function folderBackup_() {
   return f;
 }
 
-/** Dipanggil oleh trigger harian (dan tombol "Backup sekarang"). */
+/** Dijalankan pemicu harian. Bisa dipanggil dari luar, jadi tanpa hasil dan dibatasi supaya salinan lama tidak habis terdorong. */
 function backupHarian() {
+  if (Date.now() - Number(PropertiesService.getScriptProperties().getProperty('SALINAN_TERAKHIR')) < 12 * 36e5) return;
+  buatSalinan_();
+}
+
+function buatSalinan_() {
   var folder = folderBackup_();
   var nama = 'Backup PP ' + Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd_HHmm');
   DriveApp.getFileById(prop_('SPREADSHEET_ID')).makeCopy(nama, folder);
@@ -25,23 +30,23 @@ function backupHarian() {
 
   PropertiesService.getScriptProperties().setProperty('SALINAN_TERAKHIR', String(Date.now()));
   pangkasData_();
-  catatLog('sistem', 'backup', 'drive', '', nama + ' (total ' + Math.min(daftar.length, APP.BACKUP_SIMPAN) + ' tersimpan)');
+  catatLog_('sistem', 'backup', 'drive', '', nama + ' (total ' + Math.min(daftar.length, APP.BACKUP_SIMPAN) + ' tersimpan)');
   return { nama: nama, total: Math.min(daftar.length, APP.BACKUP_SIMPAN) };
 }
 
 /** Rapikan: buang sesi kedaluwarsa dan pangkas log terlalu panjang agar Sheet tetap cepat. */
 function pangkasData_() {
-  denganKunci(function () {
+  denganKunci_(function () {
     var now = Date.now();
-    var ses = bacaTabel('sessions');
-    for (var i = ses.length - 1; i >= 0; i--) if (ses[i].kadaluarsa_ms < now) hapusBaris('sessions', ses[i]._baris);
+    var ses = bacaTabel_('sessions');
+    for (var i = ses.length - 1; i >= 0; i--) if (ses[i].kadaluarsa_ms < now) hapusBaris_('sessions', ses[i]._baris);
     var log = tab_('activity_log'), n = log.getLastRow() - 1;
     if (n > APP.LOG_MAKS_BARIS) log.deleteRows(2, n - APP.LOG_MAKS_BARIS);
   });
 }
 
 /** Jalankan SEKALI dari editor: memasang trigger backup tiap hari jam 02.00. */
-function pasangTriggerBackup() {
+function pasangTriggerBackup_() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'backupHarian') ScriptApp.deleteTrigger(t);
   });
@@ -49,9 +54,9 @@ function pasangTriggerBackup() {
   Logger.log('Trigger backup harian (sekitar jam 02.00) terpasang.');
 }
 
-function aksiBackupSekarang(user) {
-  var r = backupHarian();
-  catatLog(user.username, 'backup_manual', 'drive', '', r.nama);
+function aksiBackupSekarang_(user) {
+  var r = buatSalinan_();
+  catatLog_(user.username, 'backup_manual', 'drive', '', r.nama);
   return r;
 }
 
@@ -64,7 +69,7 @@ function salinanMenyala_() {
 /** Dipanggil sekali setelah versi baru dipasang. Gagal menyalakan tidak boleh mengganggu web. */
 function pastikanSalinan_() {
   try {
-    if (!salinanMenyala_()) pasangTriggerBackup();
+    if (!salinanMenyala_()) pasangTriggerBackup_();
     PropertiesService.getScriptProperties().setProperty('SALINAN_DIPANTAU', String(Date.now()));
   } catch (e) { console.error('Salinan harian tidak bisa dinyalakan: ' + e); }
 }
@@ -82,7 +87,7 @@ function fileSalinan_() {
   return daftar.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
 }
 
-function aksiSalinanList() {
+function aksiSalinanList_() {
   return {
     menyala: salinanMenyala_(),
     daftar: fileSalinan_().slice(0, APP.BACKUP_SIMPAN).map(function (f) {
@@ -91,9 +96,9 @@ function aksiSalinanList() {
   };
 }
 
-function aksiSalinanNyala(user) {
-  pasangTriggerBackup();
-  catatLog(user.username, 'nyalakan_salinan', 'drive', '', 'Salinan data harian dinyalakan');
+function aksiSalinanNyala_(user) {
+  pasangTriggerBackup_();
+  catatLog_(user.username, 'nyalakan_salinan', 'drive', '', 'Salinan data harian dinyalakan');
   return { ok: true };
 }
 
@@ -120,7 +125,7 @@ function periksaSalinan_(id) {
   return { jadwal: jadwal, bayar: bayar, waktu: Utilities.formatDate(f.getDateCreated(), APP.TZ, 'yyyy-MM-dd HH:mm'), pesan: 'Salinan terakhir utuh: ' + jadwal + ' jadwal, ' + bayar + ' pembayaran' };
 }
 
-function aksiSalinanPeriksa(user, p) { return periksaSalinan_(p.id); }
+function aksiSalinanPeriksa_(user, p) { return periksaSalinan_(p.id); }
 
 /**
  * Pakai lagi data dari satu salinan. Data sekarang TIDAK ditimpa: salinannya digandakan menjadi Spreadsheet baru,
@@ -128,15 +133,15 @@ function aksiSalinanPeriksa(user, p) { return periksaSalinan_(p.id); }
  * Akun, tanda masuk, HP penerima pemberitahuan, nomor urut invoice/kwitansi, dan riwayat tetap memakai yang sekarang, supaya
  * kata sandi lama tidak hidup lagi dan nomor kwitansi tidak terpakai dua kali.
  */
-function aksiSalinanPulihkan(user, p) {
+function aksiSalinanPulihkan_(user, p) {
   var cek = periksaSalinan_(p.id), f = ambilSalinan_(p.id), props = PropertiesService.getScriptProperties();
-  denganKunci(function () {
+  denganKunci_(function () {
     var idLama = prop_('SPREADSHEET_ID'), lama = ss_(), tetap = {};
-    ['users', 'sessions', 'counters', 'activity_log', 'hp_notif'].forEach(function (n) { tetap[n] = bacaTabel(n); });
+    ['users', 'sessions', 'counters', 'activity_log', 'hp_notif'].forEach(function (n) { tetap[n] = bacaTabel_(n); });
     var baru = f.makeCopy('Planet Production - Data (dari salinan ' + cek.waktu + ')', DriveApp.getRootFolder());
     try {
       _ssCache = SpreadsheetApp.openById(baru.getId());
-      setupAwal(); // salinan dari versi lama dilengkapi tab & kolomnya
+      setupAwal_(); // salinan dari versi lama dilengkapi tab & kolomnya
       Object.keys(tetap).forEach(function (n) {
         var sh = tab_(n), kol = SCHEMA[n].length, ada = sh.getLastRow() - 1, isi = tetap[n].map(function (o) { return baris_(n, o); });
         if (ada > 0) sh.getRange(2, 1, ada, kol).clearContent();
@@ -153,6 +158,6 @@ function aksiSalinanPulihkan(user, p) {
     }
     bersihCache_('users');
   });
-  catatLog(user.username, 'pulihkan_salinan', 'drive', f.getId(), 'Data dikembalikan ke salinan ' + cek.waktu);
+  catatLog_(user.username, 'pulihkan_salinan', 'drive', f.getId(), 'Data dikembalikan ke salinan ' + cek.waktu);
   return cek;
 }

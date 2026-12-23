@@ -23,6 +23,7 @@ jobs:
           mkdir /tmp/cek
           for f in *.gs; do cp "$f" "/tmp/cek/${f%.gs}.js"; node --check "/tmp/cek/${f%.gs}.js"; done
           sed '1d;$d' js.html > /tmp/cek/js-html.js && node --check /tmp/cek/js-html.js
+          node scripts/cek-pintu.js
       - name: Login clasp
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

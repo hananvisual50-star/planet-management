@@ -14,14 +14,14 @@ function tab_(nama) {
   if (!SCHEMA[nama]) throw new Error('Tabel tidak dikenal: ' + nama);
   var sh = ss_().getSheetByName(nama);
   if (!sh) {
-    console.error('Tab "' + nama + '" belum ada. Jalankan setupAwal().');
-    throw new AppError('Database belum disiapkan. Hubungi admin (jalankan setupAwal).');
+    console.error('Tab "' + nama + '" belum ada. Jalankan setupOtomatis().');
+    throw new AppError('Database belum disiapkan. Hubungi admin (jalankan setupOtomatis).');
   }
   return sh;
 }
 
 /** Jalankan fn dengan kunci global supaya dua orang tidak menulis bersamaan. Jangan disarangkan. */
-function denganKunci(fn) {
+function denganKunci_(fn) {
   var kunci = LockService.getScriptLock();
   try {
     kunci.waitLock(20000);
@@ -48,7 +48,7 @@ function normSel_(nilai, kolom) {
 }
 
 /** Baca seluruh tabel menjadi array objek. Tiap objek punya _baris (nomor baris di sheet). */
-function bacaTabel(nama) {
+function bacaTabel_(nama) {
   var cache = CacheService.getScriptCache();
   if (nama === 'users') {
     var c = cache.get('users_v1');
@@ -71,8 +71,8 @@ function bacaTabel(nama) {
   return hasil;
 }
 
-function cariId(nama, kolom, nilai) {
-  var rows = bacaTabel(nama);
+function cariId_(nama, kolom, nilai) {
+  var rows = bacaTabel_(nama);
   for (var i = 0; i < rows.length; i++) if (rows[i][kolom] === nilai) return rows[i];
   return null;
 }
@@ -90,7 +90,7 @@ function bersihCache_(nama) {
   if (nama === 'users') CacheService.getScriptCache().remove('users_v1');
 }
 
-/** Tulis (panggil di dalam denganKunci). */
+/** Tulis (panggil di dalam denganKunci_). */
 /**
  * Tulis satu baris sebagai teks polos. Jangan memakai appendRow untuk data dari pengguna: appendRow memperlakukan
  * teks seperti ketikan di Sheets, sehingga "08/09" menjadi tanggal dan "=..." menjadi rumus.
@@ -100,23 +100,23 @@ function tulisBaris_(sh, nama, n, o) {
   sh.getRange(n, 1, 1, kol.length).setNumberFormats([kol.map(function (k) { return KOLOM_ANGKA[k] ? '0.##' : '@'; })]).setValues([baris_(nama, o)]);
 }
 
-/** Panggil di dalam denganKunci(), supaya dua orang tidak menulis ke baris yang sama. */
-function tambahBaris(nama, o) {
+/** Panggil di dalam denganKunci_(), supaya dua orang tidak menulis ke baris yang sama. */
+function tambahBaris_(nama, o) {
   var sh = tab_(nama), n = sh.getLastRow() + 1;
   if (n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 100);
   tulisBaris_(sh, nama, n, o);
   bersihCache_(nama);
 }
-function ubahBaris(nama, nomorBaris, o) {
+function ubahBaris_(nama, nomorBaris, o) {
   tulisBaris_(tab_(nama), nama, nomorBaris, o);
   bersihCache_(nama);
 }
-function hapusBaris(nama, nomorBaris) {
+function hapusBaris_(nama, nomorBaris) {
   tab_(nama).deleteRow(nomorBaris);
   bersihCache_(nama);
 }
 
-function idBaru(prefix) {
+function idBaru_(prefix) {
   return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
 }
 
@@ -125,7 +125,7 @@ function sekarang_() {
 }
 
 /** Catat siapa mengubah apa. Gagal mencatat tidak boleh menggagalkan aksi utama. */
-function catatLog(pengguna, aksi, tabel, idData, ringkas) {
+function catatLog_(pengguna, aksi, tabel, idData, ringkas) {
   try {
     tab_('activity_log').appendRow([
       sekarang_(), String(pengguna || '-'), String(aksi), String(tabel || ''),
@@ -137,10 +137,10 @@ function catatLog(pengguna, aksi, tabel, idData, ringkas) {
 }
 
 /** Baca pengaturan usaha (app_config) + nilai default. */
-function bacaConfig() {
+function bacaConfig_() {
   var cfg = {};
   Object.keys(CONFIG_DEFAULT).forEach(function (k) { cfg[k] = CONFIG_DEFAULT[k]; });
-  bacaTabel('app_config').forEach(function (r) { if (r.kunci in CONFIG_DEFAULT) cfg[r.kunci] = r.isi; });
+  bacaTabel_('app_config').forEach(function (r) { if (r.kunci in CONFIG_DEFAULT) cfg[r.kunci] = r.isi; });
   return cfg;
 }
 
@@ -152,7 +152,7 @@ function bacaConfig() {
  * Membuat semua tab + header bila belum ada. Aman dijalankan berulang kali.
  * Butuh Script Property SPREADSHEET_ID.
  */
-function setupAwal() {
+function setupAwal_() {
   var ss = ss_();
   Object.keys(SCHEMA).forEach(function (nama) {
     var kol = SCHEMA[nama];
@@ -174,9 +174,9 @@ function setupAwal() {
   });
   // Isi pengaturan default
   var ada = {};
-  bacaTabel('app_config').forEach(function (r) { ada[r.kunci] = true; });
+  bacaTabel_('app_config').forEach(function (r) { ada[r.kunci] = true; });
   Object.keys(CONFIG_DEFAULT).forEach(function (k) {
-    if (!ada[k]) tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] });
+    if (!ada[k]) tambahBaris_('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] });
   });
   pindahkanSewa_();
   PropertiesService.getScriptProperties().setProperty('SKEMA_VERSI', String(APP.SKEMA));
@@ -200,8 +200,8 @@ function lengkapiKolom_(sh, nama) {
 function pastikanSkema_() {
   var p = PropertiesService.getScriptProperties();
   if (Number(p.getProperty('SKEMA_VERSI')) >= APP.SKEMA) return;
-  denganKunci(function () {
-    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) { setupAwal(); pastikanSalinan_(); pastikanPengingat_(); }
+  denganKunci_(function () {
+    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) { setupAwal_(); pastikanSalinan_(); pastikanPengingat_(); }
   });
 }
 
@@ -212,6 +212,9 @@ function pastikanSkema_() {
 function setupOtomatis() {
   var p = PropertiesService.getScriptProperties();
   var sekarangProp = p.getProperties();
+  // Sudah siap: tidak berbuat apa-apa (fungsi ini bisa dipanggil dari luar)
+  if (sekarangProp.SPREADSHEET_ID && sekarangProp.NOTA_FOLDER_ID && sekarangProp.BACKUP_FOLDER_ID && sekarangProp.PEPPER && Number(sekarangProp.SKEMA_VERSI) >= APP.SKEMA &&
+    Object.keys(SCHEMA).every(function (n) { return ss_().getSheetByName(n); })) { Logger.log('Sudah siap. Tidak ada yang diubah.'); return; }
   if (!sekarangProp.SPREADSHEET_ID) {
     p.setProperty('SPREADSHEET_ID', SpreadsheetApp.create('Planet Production - Data').getId());
   }
@@ -226,6 +229,6 @@ function setupOtomatis() {
     p.setProperty('PEPPER', sha256_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()));
   }
   _ssCache = null;
-  setupAwal();
+  setupAwal_();
   Logger.log('Siap. Spreadsheet: ' + SpreadsheetApp.openById(p.getProperty('SPREADSHEET_ID')).getUrl());
 }

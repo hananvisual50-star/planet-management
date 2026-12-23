@@ -20,7 +20,7 @@ function hariArr_(s) { return String(s || '').split(',').map(Number).filter(func
 function kunciOrang_(peran, nama) { return (peran === 'Pemain' ? 'p:' : 'a:') + String(nama).trim().toLowerCase(); }
 
 /** p = { bulan: periode }. Semua orkes yang tidak batal di periode itu, artisnya, nama yang bentrok, dan (admin saja) biayanya. */
-function aksiTabelOrkes(user, p) {
+function aksiTabelOrkes_(user, p) {
   var bulan = cekPeriode_(p.bulan);
   var semua = semuaJadwal_().filter(function (r) { return r.status !== 'batal'; });
   var orkes = semua.filter(function (r) { return r._jenis === 'orkes'; }), talent = semua.filter(function (r) { return r._jenis === 'talent'; });
@@ -44,7 +44,7 @@ function aksiTabelOrkes(user, p) {
   };
   if (user.role === 'admin') {
     out.biaya = {};
-    bacaTabel('biaya').forEach(function (b) { if (ada[b.jadwal_id]) (out.biaya[b.jadwal_id] = out.biaya[b.jadwal_id] || []).push(keBiaya_(b)); });
+    bacaTabel_('biaya').forEach(function (b) { if (ada[b.jadwal_id]) (out.biaya[b.jadwal_id] = out.biaya[b.jadwal_id] || []).push(keBiaya_(b)); });
   }
   return out;
 }
@@ -54,8 +54,8 @@ function samaNama_(a, b) { return String(a || '').trim().toLowerCase() === Strin
 /** [{ nama, peran, hari: [11, 12] }] */
 function bookingBulan_(bulan) {
   var orang = {};
-  bacaTabel('artis').forEach(function (a) { orang[a.id] = a; });
-  return bacaTabel('booking_artis').filter(function (b) { return b.bulan === bulan && orang[b.artis_id]; }).map(function (b) {
+  bacaTabel_('artis').forEach(function (a) { orang[a.id] = a; });
+  return bacaTabel_('booking_artis').filter(function (b) { return b.bulan === bulan && orang[b.artis_id]; }).map(function (b) {
     return { nama: orang[b.artis_id].nama, peran: orang[b.artis_id].peran, hari: hariArr_(b.hari) };
   });
 }
@@ -72,11 +72,11 @@ function bulanJadwal_(r) {
  * memakainya: ada acaranya, ada tanda booking, atau sengaja dimasukkan ke bulan itu (baris booking dengan hari kosong).
  * Periode satu bulan selalu berisi satu bulan itu; periode tahun atau semua hanya bulan yang ada isinya.
  */
-function aksiArtisTabel(user, p) {
+function aksiArtisTabel_(user, p) {
   var periode = cekPeriode_(p.bulan), satu = periode.length === 7, per = {}, orang = {};
-  bacaTabel('artis').forEach(function (a) { orang[a.id] = a; });
+  bacaTabel_('artis').forEach(function (a) { orang[a.id] = a; });
   function isi(b) { return per[b] = per[b] || { booking: [], jadwal: [] }; }
-  bacaTabel('booking_artis').forEach(function (b) {
+  bacaTabel_('booking_artis').forEach(function (b) {
     var a = orang[b.artis_id], hari = hariArr_(b.hari);
     if (a && hari.length) isi(b.bulan).booking.push({ a: a, hari: hari });
   });
@@ -128,16 +128,16 @@ function peranTabel_(v) {
 
 /** Cari orang di daftar; yang belum ada didaftarkan, yang pernah dihapus dipakai lagi. Di dalam kunci. */
 function pastikanOrang_(peran, nama) {
-  var a = bacaTabel('artis').filter(function (x) { return kunciOrang_(x.peran, x.nama) === kunciOrang_(peran, nama); })[0];
+  var a = bacaTabel_('artis').filter(function (x) { return kunciOrang_(x.peran, x.nama) === kunciOrang_(peran, nama); })[0];
   if (a && a.aktif === 1) return { id: a.id, baru: false };
-  if (a) { a.aktif = 1; a.peran = peran; ubahBaris('artis', a._baris, a); return { id: a.id, baru: true }; }
-  var id = idBaru('AR');
-  tambahBaris('artis', { id: id, nama: nama, peran: peran, aktif: 1 });
+  if (a) { a.aktif = 1; a.peran = peran; ubahBaris_('artis', a._baris, a); return { id: a.id, baru: true }; }
+  var id = idBaru_('AR');
+  tambahBaris_('artis', { id: id, nama: nama, peran: peran, aktif: 1 });
   return { id: id, baru: true };
 }
 
 /** p = { peran, nama: [..], bulan }. Mendaftarkan banyak nama sekaligus dan memasukkannya ke tabel bulan itu; yang sudah ada dilewati. */
-function aksiArtisTambah(user, p) {
+function aksiArtisTambah_(user, p) {
   var peran = peranTabel_(p.peran), sudah = {}, nama = [], baru = 0;
   if (!Array.isArray(p.nama) || p.nama.length > 100) throw new AppError('Maksimal 100 nama sekaligus.');
   p.nama.forEach(function (x) {
@@ -145,53 +145,53 @@ function aksiArtisTambah(user, p) {
     if (s && !sudah[s.toLowerCase()]) { sudah[s.toLowerCase()] = 1; nama.push(s); }
   });
   if (!nama.length) throw new AppError('Nama wajib diisi.');
-  denganKunci(function () { nama.forEach(function (s) { if (pastikanOrang_(peran, s).baru) baru++; }); });
-  catatLog(user.username, 'tambah_artis', 'artis', '', 'Tambah ' + baru + ' nama ' + peran);
+  denganKunci_(function () { nama.forEach(function (s) { if (pastikanOrang_(peran, s).baru) baru++; }); });
+  catatLog_(user.username, 'tambah_artis', 'artis', '', 'Tambah ' + baru + ' nama ' + peran);
   return { baru: baru, sudahAda: nama.length - baru };
 }
 
 /** p = { id, nama, peran }. Ganti nama ikut mengganti nama di jadwalnya. */
-function aksiArtisUbah(user, p) {
+function aksiArtisUbah_(user, p) {
   var nama = teks_(p.nama, 'Nama', 80, true).replace(/\s+/g, ' '), peran = peranTabel_(p.peran), lama;
-  denganKunci(function () {
-    var a = cariId('artis', 'id', String(p.id || ''));
+  denganKunci_(function () {
+    var a = cariId_('artis', 'id', String(p.id || ''));
     if (!a) throw new AppError('Nama tidak ditemukan.');
     if ((a.peran === 'Pemain') !== (peran === 'Pemain')) throw new AppError('Pemain tidak bisa diubah menjadi artis atau MC. Tambahkan sebagai nama baru.');
     var kunciBaru = kunciOrang_(peran, nama);
-    if (bacaTabel('artis').some(function (x) { return x.id !== a.id && kunciOrang_(x.peran, x.nama) === kunciBaru; })) throw new AppError('Nama ini sudah ada di daftar.');
+    if (bacaTabel_('artis').some(function (x) { return x.id !== a.id && kunciOrang_(x.peran, x.nama) === kunciBaru; })) throw new AppError('Nama ini sudah ada di daftar.');
     lama = a.nama;
     a.nama = nama; a.peran = peran;
-    ubahBaris('artis', a._baris, a);
-    if (peran === 'Pemain') bacaTabel(JENIS.orkes.sheet).forEach(function (r) {
+    ubahBaris_('artis', a._baris, a);
+    if (peran === 'Pemain') bacaTabel_(JENIS.orkes.sheet).forEach(function (r) {
       var t = parseJson_(r.teknis, {});
-      if (samaNama_(t.pemain, lama) && t.pemain !== nama) { t.pemain = nama; r.teknis = JSON.stringify(t); ubahBaris(JENIS.orkes.sheet, r._baris, r); }
+      if (samaNama_(t.pemain, lama) && t.pemain !== nama) { t.pemain = nama; r.teknis = JSON.stringify(t); ubahBaris_(JENIS.orkes.sheet, r._baris, r); }
     });
-    else bacaTabel(JENIS.talent.sheet).forEach(function (r) {
-      if (samaNama_(r.detail, lama) && (r.detail !== nama || r.peran !== peran)) { r.detail = nama; r.peran = peran; ubahBaris(JENIS.talent.sheet, r._baris, r); }
+    else bacaTabel_(JENIS.talent.sheet).forEach(function (r) {
+      if (samaNama_(r.detail, lama) && (r.detail !== nama || r.peran !== peran)) { r.detail = nama; r.peran = peran; ubahBaris_(JENIS.talent.sheet, r._baris, r); }
     });
   });
-  catatLog(user.username, 'ubah_artis', 'artis', String(p.id), lama + ' menjadi ' + nama + ' (' + peran + ')');
+  catatLog_(user.username, 'ubah_artis', 'artis', String(p.id), lama + ' menjadi ' + nama + ' (' + peran + ')');
   return { ok: true };
 }
 
 /** p = { id }. Nama disembunyikan dari daftar; booking lama tetap tersimpan. */
-function aksiArtisHapus(user, p) {
-  var nama = denganKunci(function () {
-    var a = cariId('artis', 'id', String(p.id || '')), ini = hariIni_();
+function aksiArtisHapus_(user, p) {
+  var nama = denganKunci_(function () {
+    var a = cariId_('artis', 'id', String(p.id || '')), ini = hariIni_();
     if (!a) throw new AppError('Nama tidak ditemukan.');
-    if (bacaTabel('booking_artis').some(function (b) {
+    if (bacaTabel_('booking_artis').some(function (b) {
       return b.artis_id === a.id && hariArr_(b.hari).some(function (h) { return b.bulan + '-' + ('0' + h).slice(-2) >= ini; });
     })) throw new AppError(a.nama + ' masih punya tanggal booking. Hapus tanggalnya dulu.');
     a.aktif = 0;
-    ubahBaris('artis', a._baris, a);
+    ubahBaris_('artis', a._baris, a);
     return a.nama;
   });
-  catatLog(user.username, 'hapus_artis', 'artis', String(p.id), nama);
+  catatLog_(user.username, 'hapus_artis', 'artis', String(p.id), nama);
   return { ok: true };
 }
 
 /** p = { bulan, ubah: [{ nama, peran, hari, isi: true/false }] }. Hanya kotak yang berubah, supaya dua orang tidak saling menimpa. */
-function aksiBookingSimpan(user, p) {
+function aksiBookingSimpan_(user, p) {
   var bulan = cekBulan_(p.bulan), n = jumlahHari_(bulan), per = {}, isi = 0, kosong = 0;
   if (!Array.isArray(p.ubah) || !p.ubah.length) throw new AppError('Belum ada tanggal yang diubah.');
   if (p.ubah.length > 1000) throw new AppError('Terlalu banyak perubahan sekaligus.');
@@ -203,16 +203,16 @@ function aksiBookingSimpan(user, p) {
     per[k].hari[h] = x.isi === true;
     if (x.isi === true) isi++; else kosong++;
   });
-  denganKunci(function () {
+  denganKunci_(function () {
     Object.keys(per).forEach(function (k) {
       var id = pastikanOrang_(per[k].peran, per[k].nama).id, ada = {};
-      var b = bacaTabel('booking_artis').filter(function (x) { return x.artis_id === id && x.bulan === bulan; })[0];
+      var b = bacaTabel_('booking_artis').filter(function (x) { return x.artis_id === id && x.bulan === bulan; })[0];
       if (b) hariArr_(b.hari).forEach(function (h) { ada[h] = 1; });
       Object.keys(per[k].hari).forEach(function (h) { if (per[k].hari[h]) ada[h] = 1; else delete ada[h]; });
-      var baris = { id: b ? b.id : idBaru('BA'), artis_id: id, bulan: bulan, hari: Object.keys(ada).map(Number).sort(function (x, y) { return x - y; }).join(','), diubah_oleh: user.username, diubah: sekarang_() };
-      if (b) ubahBaris('booking_artis', b._baris, baris); else if (baris.hari) tambahBaris('booking_artis', baris);
+      var baris = { id: b ? b.id : idBaru_('BA'), artis_id: id, bulan: bulan, hari: Object.keys(ada).map(Number).sort(function (x, y) { return x - y; }).join(','), diubah_oleh: user.username, diubah: sekarang_() };
+      if (b) ubahBaris_('booking_artis', b._baris, baris); else if (baris.hari) tambahBaris_('booking_artis', baris);
     });
   });
-  catatLog(user.username, 'booking_artis', 'booking_artis', bulan, 'Booking ' + bulan + ' untuk ' + Object.keys(per).map(function (k) { return per[k].nama; }).join(', ') + ' (+' + isi + ', -' + kosong + ')');
+  catatLog_(user.username, 'booking_artis', 'booking_artis', bulan, 'Booking ' + bulan + ' untuk ' + Object.keys(per).map(function (k) { return per[k].nama; }).join(', ') + ' (+' + isi + ', -' + kosong + ')');
   return { ok: true };
 }

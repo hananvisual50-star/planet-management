@@ -7,11 +7,11 @@
  * Acara batal: yang dihitung hanya uang yang benar-benar sudah masuk dan sudah keluar.
  */
 
-function aksiUntungList(user, p) {
+function aksiUntungList_(user, p) {
   var bulan = cekPeriode_(p.bulan);
   var semua = semuaJadwal_(), bayar = petaBayar_(), gaji = petaGaji_(), anak = {}, biaya = {}, nama = {};
   semua.forEach(function (r) { if (r.sumber) (anak[r.sumber] = anak[r.sumber] || []).push(r); });
-  bacaTabel('biaya').forEach(function (b) {
+  bacaTabel_('biaya').forEach(function (b) {
     if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama;
     (biaya[b.jadwal_id] = biaya[b.jadwal_id] || []).push(keBiaya_(b));
   });
@@ -60,9 +60,9 @@ function hitungUntung_(r, anak, bayar, gaji, biaya) {
 function keBiaya_(b) { return { id: b.id, nama: b.nama, jumlah: b.jumlah, tugas: b.tugas }; }
 
 /** p = { jadwal_id }. Biaya satu acara dan nama biaya yang pernah dipakai. */
-function aksiBiayaList(user, p) {
+function aksiBiayaList_(user, p) {
   var id = String(p.jadwal_id || ''), nama = {};
-  var isi = bacaTabel('biaya').filter(function (b) { if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama; return b.jadwal_id === id; }).map(keBiaya_);
+  var isi = bacaTabel_('biaya').filter(function (b) { if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama; return b.jadwal_id === id; }).map(keBiaya_);
   return { biaya: isi, nama: Object.keys(nama).sort().map(function (k) { return nama[k]; }) };
 }
 
@@ -80,45 +80,45 @@ function bersihkanOngkos_(user, o) {
 /** Satu baris biaya per tugas. Di dalam kunci. */
 function simpanOngkos_(user, idJadwal, ongkos) {
   Object.keys(ongkos).forEach(function (k) {
-    var b = bacaTabel('biaya').filter(function (x) { return x.jadwal_id === idJadwal && x.tugas === k; })[0];
-    if (ongkos[k] === null) { if (b) hapusBaris('biaya', b._baris); return; }
+    var b = bacaTabel_('biaya').filter(function (x) { return x.jadwal_id === idJadwal && x.tugas === k; })[0];
+    if (ongkos[k] === null) { if (b) hapusBaris_('biaya', b._baris); return; }
     if (b && b.jumlah === ongkos[k]) return;
-    if (b) { b.jumlah = ongkos[k]; ubahBaris('biaya', b._baris, b); }
-    else tambahBaris('biaya', { id: idBaru('B'), jadwal_id: idJadwal, nama: LABEL_TUGAS[k], jumlah: ongkos[k], dibuat_oleh: user.username, dibuat: sekarang_(), tugas: k });
-    catatLog(user.username, 'isi_ongkos', 'biaya', idJadwal, 'Ongkos ' + LABEL_TUGAS[k] + ' ' + ongkos[k]);
+    if (b) { b.jumlah = ongkos[k]; ubahBaris_('biaya', b._baris, b); }
+    else tambahBaris_('biaya', { id: idBaru_('B'), jadwal_id: idJadwal, nama: LABEL_TUGAS[k], jumlah: ongkos[k], dibuat_oleh: user.username, dibuat: sekarang_(), tugas: k });
+    catatLog_(user.username, 'isi_ongkos', 'biaya', idJadwal, 'Ongkos ' + LABEL_TUGAS[k] + ' ' + ongkos[k]);
   });
 }
 
 /** Buang sisa biaya (yang jumlahnya 0) saat jadwalnya dihapus. Di dalam kunci. */
 function hapusBiaya_(idJadwal) {
-  bacaTabel('biaya').filter(function (b) { return b.jadwal_id === idJadwal; }).sort(function (a, b) { return b._baris - a._baris; })
-    .forEach(function (b) { hapusBaris('biaya', b._baris); });
+  bacaTabel_('biaya').filter(function (b) { return b.jadwal_id === idJadwal; }).sort(function (a, b) { return b._baris - a._baris; })
+    .forEach(function (b) { hapusBaris_('biaya', b._baris); });
 }
 
 /** p = { jadwal_id, nama, jumlah }. Nama biaya bebas: solar, makan, dan sebagainya. */
-function aksiBiayaTambah(user, p) {
+function aksiBiayaTambah_(user, p) {
   var d = { nama: teks_(p.nama, 'Nama biaya', 60, true), jumlah: angka_(p.jumlah, 'Jumlah', 0, 1000000000) }, judul;
   if (!d.jumlah) throw new AppError('Jumlah biaya belum diisi.');
   var idJadwal = String(p.jadwal_id || '');
-  denganKunci(function () {
+  denganKunci_(function () {
     var r = semuaJadwal_().filter(function (x) { return x.id === idJadwal; })[0];
     if (!r) throw new AppError('Jadwal tidak ditemukan.');
     if (r.sumber) throw new AppError('Catat biayanya di jadwal orkesnya.');
     judul = r.judul;
-    d.id = idBaru('B'); d.jadwal_id = r.id; d.dibuat_oleh = user.username; d.dibuat = sekarang_(); d.tugas = '';
-    tambahBaris('biaya', d);
+    d.id = idBaru_('B'); d.jadwal_id = r.id; d.dibuat_oleh = user.username; d.dibuat = sekarang_(); d.tugas = '';
+    tambahBaris_('biaya', d);
   });
-  catatLog(user.username, 'tambah_biaya', 'biaya', d.id, 'Biaya ' + d.nama + ' ' + d.jumlah + ' untuk ' + judul);
+  catatLog_(user.username, 'tambah_biaya', 'biaya', d.id, 'Biaya ' + d.nama + ' ' + d.jumlah + ' untuk ' + judul);
   return { id: d.id };
 }
 
-function aksiBiayaHapus(user, p) {
-  var b = denganKunci(function () {
-    var x = cariId('biaya', 'id', String(p.id || ''));
+function aksiBiayaHapus_(user, p) {
+  var b = denganKunci_(function () {
+    var x = cariId_('biaya', 'id', String(p.id || ''));
     if (!x) throw new AppError('Biaya tidak ditemukan.');
-    hapusBaris('biaya', x._baris);
+    hapusBaris_('biaya', x._baris);
     return x;
   });
-  catatLog(user.username, 'hapus_biaya', 'biaya', b.id, 'Hapus biaya ' + b.nama + ' ' + b.jumlah);
+  catatLog_(user.username, 'hapus_biaya', 'biaya', b.id, 'Hapus biaya ' + b.nama + ' ' + b.jumlah);
   return { ok: true };
 }

@@ -13,6 +13,10 @@ var NOTIF_JAM_KOSONG = '19:00'; // jadwal tanpa jam dianggap malam
 /** Dijalankan pemicu waktu. Sengaja tanpa parameter dan tanpa hasil: fungsi ini bisa dipanggil dari luar. */
 function pengingatJadwal() {
   if (Number(PropertiesService.getScriptProperties().getProperty('SKEMA_VERSI')) < APP.SKEMA) return;
+  // Panggilan beruntun dari luar tidak boleh menahan kunci penyimpanan
+  var cache = CacheService.getScriptCache();
+  if (cache.get('pengingat')) return;
+  cache.put('pengingat', '1', 120);
   var pesan = perbaruiNotif_(Date.now());
   if (pesan.length) kirimNotif_(pesan, Date.now());
 }
@@ -82,8 +86,8 @@ function bandingkanNotif_(acara, lama, now) {
 
 /** Catat keadaan terbaru dan kembalikan pesan yang harus dikirim. Pertama kali: hanya mencatat, supaya jadwal lama tidak diberitahukan. */
 function perbaruiNotif_(now) {
-  return denganKunci(function () {
-    var isi = bacaTabel('notif_jadwal').filter(function (r) { return r.id; });
+  return denganKunci_(function () {
+    var isi = bacaTabel_('notif_jadwal').filter(function (r) { return r.id; });
     var pernah = isi.some(function (r) { return r.id === NOTIF_AWAL; }), lama = isi.filter(function (r) { return r.id !== NOTIF_AWAL; });
     var h = bandingkanNotif_(acaraNotif_(), lama, now);
     function teks(l) { return JSON.stringify(l.map(function (r) { return baris_('notif_jadwal', r); })); }
@@ -131,8 +135,8 @@ function pesanUntuk_(pesan, role, now) {
 /** Kirim ke semua HP milik akun yang masih aktif, menurut tugas akunnya sekarang. */
 function kirimNotif_(pesan, now) {
   var akun = {}, kirim = [];
-  bacaTabel('users').forEach(function (u) { if (u.aktif === 1) akun[u.id] = u; });
-  bacaTabel('hp_notif').forEach(function (hp) {
+  bacaTabel_('users').forEach(function (u) { if (u.aktif === 1) akun[u.id] = u; });
+  bacaTabel_('hp_notif').forEach(function (hp) {
     if (akun[hp.user_id]) pesanUntuk_(pesan, akun[hp.user_id].role, now).forEach(function (x) { kirim.push({ hp: hp, isi: x.isi, umur: x.umur }); });
   });
   var hasil = kirimPush_(kirim);

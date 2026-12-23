@@ -51,7 +51,7 @@ function ringkasan_(user, jadwal, bayar) {
 }
 
 /** Semua jadwal yang belum lunas, termasuk yang acaranya sudah lewat. */
-function aksiTagihanList(user) {
+function aksiTagihanList_(user) {
   var bm = petaBayar_(), semua = semuaJadwal_();
   return {
     hariIni: hariIni_(),
@@ -65,7 +65,7 @@ function aksiTagihanList(user) {
  * p = { bulan: periode, lihat cekPeriode_ }. jenis & pembayaran = uang masuk, artis = uang keluar (null kalau tidak mengurus artis). Uang dihitung dari tanggal bayar;
  * jumlah acara, nilai, dan sisa dihitung dari acara yang mulai di periode itu.
  */
-function aksiRekap(user, p) {
+function aksiRekap_(user, p) {
   var bulan = cekPeriode_(p.bulan);
   var bm = petaBayar_(), per = {}, judul = {};
   Object.keys(JENIS).forEach(function (j) { if (bisaEdit_(user, j)) per[j] = { jenis: j, acara: 0, nilai: 0, sisa: 0, masuk: 0 }; }); // untuk artis, masuk = uang yang sudah diberikan
@@ -78,7 +78,7 @@ function aksiRekap(user, p) {
     x.nilai += r.harga;
     x.sisa += Math.max(0, r.harga - (bm[r.id] || 0));
   });
-  var bayar = bacaTabel('pembayaran').filter(function (b) { return per[b.jenis] && diPeriode_(b.tanggal, bulan); });
+  var bayar = bacaTabel_('pembayaran').filter(function (b) { return per[b.jenis] && diPeriode_(b.tanggal, bulan); });
   bayar.forEach(function (b) { per[b.jenis].masuk += b.jumlah; });
   bayar.sort(function (a, b) { return (b.tanggal + b.kwitansi_no).localeCompare(a.tanggal + a.kwitansi_no); });
   return {

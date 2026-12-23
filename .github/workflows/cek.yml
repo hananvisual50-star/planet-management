@@ -20,6 +20,7 @@ jobs:
           for n in js dokumen; do sed '1d;$d' $n.html > /tmp/cek/$n-html.js; node --check /tmp/cek/$n-html.js; done
           for f in pwa/*.js; do node --check "$f"; done
           node -e "JSON.parse(require('fs').readFileSync('appsscript.json','utf8'))"
+          node scripts/cek-pintu.js
           echo "Semua file lolos."
 
   # Otomatis menggabungkan PR dari penulis tepercaya setelah cek sintaks lolos, lalu men-deploy.
