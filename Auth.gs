@@ -66,7 +66,9 @@ function buatSesi_(userId) {
   return token;
 }
 
+/** Keluarkan akun dari semua perangkat. HP-nya juga berhenti menerima pemberitahuan sampai masuk lagi. */
 function hapusSesiUser_(userId) {
+  hapusHp_(function (h) { return h.user_id === userId; });
   var rows = bacaTabel('sessions');
   for (var i = rows.length - 1; i >= 0; i--) if (rows[i].user_id === userId) hapusBaris('sessions', rows[i]._baris);
 }
@@ -127,8 +129,9 @@ function aksiLogin(_, p) {
   return { token: token, user: publik_(u) };
 }
 
-function aksiLogout(user) {
+function aksiLogout(user, p) {
   denganKunci(function () {
+    if (p.alamat) hapusHp_(function (h) { return h.alamat === p.alamat && h.user_id === user.id; });
     var r = cariId('sessions', 'token_hash', sha256_(user.token));
     if (r) hapusBaris('sessions', r._baris);
   });

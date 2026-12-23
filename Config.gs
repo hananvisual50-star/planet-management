@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 8,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 9,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
@@ -84,6 +84,9 @@ var SCHEMA = {
   biaya: ['id', 'jadwal_id', 'nama', 'jumlah', 'dibuat_oleh', 'dibuat', 'tugas'],
   artis: ['id', 'nama', 'peran', 'aktif'],
   booking_artis: ['id', 'artis_id', 'bulan', 'hari', 'diubah_oleh', 'diubah'],
+  // HP yang menerima pemberitahuan, dan keadaan jadwal terakhir yang sudah diberitahukan (Pengingat.gs)
+  hp_notif: ['id', 'user_id', 'alamat', 'p256dh', 'auth', 'dibuat'],
+  notif_jadwal: ['id', 'tanggal_mulai', 'tanggal_selesai', 'status', 'judul', 'label', 'vt', 'ingat24', 'ingat6'],
   counters: ['kunci', 'nilai'],
   app_config: ['kunci', 'isi'],
   activity_log: ['waktu', 'pengguna', 'aksi', 'tabel', 'id_data', 'ringkas']

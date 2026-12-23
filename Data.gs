@@ -201,7 +201,7 @@ function pastikanSkema_() {
   var p = PropertiesService.getScriptProperties();
   if (Number(p.getProperty('SKEMA_VERSI')) >= APP.SKEMA) return;
   denganKunci(function () {
-    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) { setupAwal(); pastikanSalinan_(); }
+    if (Number(p.getProperty('SKEMA_VERSI')) < APP.SKEMA) { setupAwal(); pastikanSalinan_(); pastikanPengingat_(); }
   });
 }
 

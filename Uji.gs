@@ -93,6 +93,17 @@ function aksiPeriksaSistem(user) {
         aksiBookingSimpan(user, { bulan: bln, ubah: Object.keys(o.hari).map(function (h) { return { nama: 'Uji Artis', peran: 'Artis', hari: +h, isi: false }; }) });
         harus(!aksiArtisTabel(user, { bulan: bln }).daftar[0].orang.some(function (x) { return x.nama === 'Uji Artis'; }), 'Artis tidak keluar dari bulan itu.');
       });
+      langkah('Pemberitahuan jadwal', function () {
+        harus(ujiEnkripsi_(), 'Isi pemberitahuan tidak terkunci dengan benar.');
+        var now = Date.now(), tgl = Utilities.formatDate(new Date(now + 10 * 864e5), APP.TZ, 'yyyy-MM-dd'), isi = { judul: 'Uji notif', tanggal_mulai: tgl, waktu: 'MALAM', harga: 1, hp: '085712345678', teknis: { videotron: true } };
+        function jenis() { return perbaruiNotif_(now).map(function (m) { return m.jenis; }).join(); }
+        perbaruiNotif_(now);
+        d.notif = aksiJadwalSimpan(user, { jenis: 'vl', paksa: true, data: isi }).id;
+        var h = [jenis(), jenis()];
+        isi.tanggal_mulai = besok_(tgl); isi.tanggal_selesai = ''; aksiJadwalSimpan(user, { jenis: 'vl', id: d.notif, paksa: true, data: isi }); h.push(jenis());
+        aksiJadwalHapus(user, { jenis: 'vl', id: d.notif }); h.push(jenis());
+        harus(h.join('|') === 'baru||pindah|batal', 'Perubahan jadwal terbaca salah: ' + h.join('|'));
+      });
       langkah('Foto bukti di Google Drive', function () {
         // JPG 1x1 piksel
         var foto = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
@@ -116,6 +127,10 @@ function aksiPeriksaSistem(user) {
     var n = semuaJadwal_().length;
     aksiKalender(user, { bulan: hariIni_().slice(0, 7) });
     return n + ' jadwal';
+  });
+  langkah('Pengingat jadwal ke HP', function () {
+    if (!pengingatMenyala_()) pasangPengingat_();
+    return bacaTabel('hp_notif').length + ' HP menerima pemberitahuan';
   });
   langkah('Salinan data harian', function () {
     var s = aksiSalinanList(user);

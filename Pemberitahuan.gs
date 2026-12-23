@@ -1,11 +1,12 @@
 /**
  * Pemberitahuan.gs — mengirim pemberitahuan ke HP lewat Web Push (VAPID, RFC 8292), tanpa layanan tambahan.
- * Pesan dikirim tanpa isi; tulisannya ada di pwa/sw.js. Kunci dibuat sendiri dan disimpan di Script Property PUSH_KUNCI.
+ * Isi pesan dikunci di Enkripsi.gs dan ditampilkan pwa/sw.js; kapan dan apa yang dikirim diputuskan di Pengingat.gs. Kunci pengirim dibuat sendiri dan disimpan di Script Property PUSH_KUNCI.
  * Butuh izin script.external_request (appsscript.json).
  */
 
 /** Hanya server push resmi yang boleh dituju, supaya server tidak bisa disuruh membuka alamat sembarangan. */
 var PUSH_ALAMAT = /^(https:\/\/(?:fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com))\/[\x21-\x7e]+$/;
+var PUSH_MAKS_HP = 10; // per akun; yang paling lama terdaftar dilepas
 var PUSH_JEDA_DETIK = 15; // waktu untuk menutup aplikasi sebelum pemberitahuan percobaan dikirim
 
 /** Kurva P-256. Angka dibuat saat dipanggil. Apps Script tidak punya tanda tangan ES256 bawaan. */
@@ -95,33 +96,86 @@ function tandaPush_(asal, kunci) {
   return isi + '.' + hexB64_(hex64_(r) + hex64_(s));
 }
 
-/** Kirim ke satu HP. Hasil: 'terkirim' (diterima server push), 'mati' (HP sudah tidak terdaftar), atau 'gagal'. */
-function kirimPush_(alamat) {
-  var kunci = kunciPush_(), asal = PUSH_ALAMAT.exec(alamat)[1];
-  var r = UrlFetchApp.fetch(alamat, {
-    method: 'post', payload: '', muteHttpExceptions: true, followRedirects: false,
-    headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + tandaPush_(asal, kunci) + ', k=' + kunci.publik }
+/**
+ * Kirim beberapa pesan sekaligus. daftar = [{ hp: baris hp_notif, isi: { j, i, t }, umur: detik }].
+ * Hasil per pesan: 'terkirim' (diterima server push), 'mati' (HP sudah tidak terdaftar, barisnya dihapus), atau 'gagal'.
+ */
+function kirimPush_(daftar) {
+  var kunci = kunciPush_(), tanda = {}, hasil = [], minta = [], nomor = [], mati = {};
+  daftar.forEach(function (d, n) {
+    hasil[n] = 'gagal';
+    try {
+      var asal = PUSH_ALAMAT.exec(d.hp.alamat)[1];
+      tanda[asal] = tanda[asal] || tandaPush_(asal, kunci);
+      minta.push({
+        url: d.hp.alamat, method: 'post', muteHttpExceptions: true, followRedirects: false, contentType: 'application/octet-stream',
+        payload: kunciIsi_(JSON.stringify(d.isi), d.hp.p256dh, d.hp.auth).map(function (b) { return b > 127 ? b - 256 : b; }),
+        headers: { TTL: String(d.umur), Urgency: 'high', 'Content-Encoding': 'aes128gcm', Authorization: 'vapid t=' + tanda[asal] + ', k=' + kunci.publik }
+      });
+      nomor.push(n);
+    } catch (e) { console.error('Pemberitahuan tidak bisa disiapkan: ' + e); }
   });
-  var kode = r.getResponseCode();
-  if (kode >= 200 && kode < 300) return 'terkirim';
-  if (kode === 404 || kode === 410) return 'mati';
-  console.error('Pemberitahuan ditolak ' + asal + ': ' + kode + ' ' + r.getContentText().slice(0, 200));
-  return 'gagal';
+  if (!minta.length) return hasil;
+  var jawab;
+  try { jawab = UrlFetchApp.fetchAll(minta); } catch (e) { console.error('Pemberitahuan tidak terkirim: ' + e); return hasil; }
+  jawab.forEach(function (r, i) {
+    var kode = r.getResponseCode(), d = daftar[nomor[i]];
+    if (kode >= 200 && kode < 300) hasil[nomor[i]] = 'terkirim';
+    else if (kode === 404 || kode === 410) { hasil[nomor[i]] = 'mati'; mati[d.hp.alamat] = 1; }
+    else console.error('Pemberitahuan ditolak: ' + kode + ' ' + r.getContentText().slice(0, 200));
+  });
+  if (Object.keys(mati).length) denganKunci(function () { hapusHp_(function (h) { return mati[h.alamat]; }); });
+  return hasil;
+}
+
+// ---------- HP yang terdaftar (tab hp_notif) ----------
+/** Hapus HP yang cocok. Di dalam kunci. */
+function hapusHp_(cocok) {
+  bacaTabel('hp_notif').filter(cocok).reverse().forEach(function (h) { hapusBaris('hp_notif', h._baris); });
+}
+function alamatHp_(p) {
+  var alamat = teks_(p.alamat, 'Alamat HP', 1000, true);
+  if (!PUSH_ALAMAT.test(alamat)) throw new AppError('HP atau browser ini belum didukung.');
+  return alamat;
 }
 
 // ---------- Aksi ----------
 function aksiPushKunci() { return { kunci: kunciPush_().publik }; }
 
-/** Pemberitahuan percobaan ke HP yang meminta. Alamat HP tidak disimpan. */
+/** Daftarkan HP ini ke akun yang sedang masuk. Satu HP hanya milik satu akun: yang terakhir masuk. */
+function aksiPushDaftar(user, p) {
+  var alamat = alamatHp_(p), p256dh = String(p.p256dh || '').replace(/=+$/, ''), auth = String(p.auth || '').replace(/=+$/, '');
+  if (!/^[\w-]{87}$/.test(p256dh) || !/^[\w-]{22}$/.test(auth) || !titikHp_(p256dh)) throw new AppError('HP atau browser ini belum didukung.');
+  function sama(h) { return h.alamat === alamat && h.user_id === user.id && h.p256dh === p256dh && h.auth === auth; }
+  if (bacaTabel('hp_notif').some(sama)) return { ok: true };
+  denganKunci(function () {
+    hapusHp_(function (h) { return h.alamat === alamat; });
+    var milik = bacaTabel('hp_notif').filter(function (h) { return h.user_id === user.id; });
+    var buang = milik.slice(0, Math.max(0, milik.length - PUSH_MAKS_HP + 1)).map(function (h) { return h.id; });
+    hapusHp_(function (h) { return buang.indexOf(h.id) >= 0; });
+    tambahBaris('hp_notif', { id: idBaru('HP'), user_id: user.id, alamat: alamat, p256dh: p256dh, auth: auth, dibuat: sekarang_() });
+  });
+  catatLog(user.username, 'nyalakan_pemberitahuan', 'hp_notif', '', 'Pemberitahuan dinyalakan di HP');
+  return { ok: true };
+}
+
+function aksiPushLepas(user, p) {
+  var alamat = alamatHp_(p);
+  denganKunci(function () { hapusHp_(function (h) { return h.alamat === alamat && h.user_id === user.id; }); });
+  return { ok: true };
+}
+
+/** Pemberitahuan percobaan ke HP yang meminta (harus HP milik akun ini). */
 function aksiPushCoba(user, p) {
-  var alamat = teks_(p.alamat, 'Alamat HP', 1000, true);
-  if (!PUSH_ALAMAT.test(alamat)) throw new AppError('HP atau browser ini belum didukung.');
+  var alamat = alamatHp_(p);
+  var hp = bacaTabel('hp_notif').filter(function (h) { return h.alamat === alamat && h.user_id === user.id; })[0];
+  if (!hp) throw new AppError('Pemberitahuan di HP ini belum menyala. Tekan "Nyalakan pemberitahuan" dulu.', 'PUSH_MATI');
   var cache = CacheService.getScriptCache(), tanda = 'pushcoba_' + user.id;
   if (cache.get(tanda)) throw new AppError('Tunggu setengah menit sebelum mencoba lagi.');
   cache.put(tanda, '1', 30);
   Utilities.sleep(PUSH_JEDA_DETIK * 1000); // tetap berjalan walaupun aplikasi sudah ditutup
-  var hasil = kirimPush_(alamat);
-  if (hasil === 'mati') { cache.remove(tanda); throw new AppError('HP ini perlu didaftarkan ulang. Tekan "Coba pemberitahuan" sekali lagi.', 'PUSH_MATI'); }
+  var hasil = kirimPush_([{ hp: hp, isi: { j: 'Planet Production', i: 'Pemberitahuan berhasil masuk di HP ini.', t: 'coba' }, umur: 3600 }])[0];
+  if (hasil === 'mati') { cache.remove(tanda); throw new AppError('HP ini perlu didaftarkan ulang. Tekan "Nyalakan pemberitahuan" lagi.', 'PUSH_MATI'); }
   if (hasil !== 'terkirim') throw new AppError('Pemberitahuan gagal dikirim. Hubungi admin.');
   return { terkirim: true };
 }

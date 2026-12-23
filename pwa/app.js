@@ -52,6 +52,10 @@
     } else if (d.pp === 'notif' && typeof d.kunci === 'string' && /^[\w-]{87}$/.test(d.kunci)) {
       e.source.postMessage({ pp: 'notif-terima' }, e.origin);
       mintaNotif(d.kunci, e.source, e.origin);
+    } else if (d.pp === 'notif-cek') { // sudah pernah diizinkan: beri tahu web alamatnya, tanpa bertanya
+      if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted') {
+        langganan().then(function (l) { if (l) kirimAlamat(l, false, e.source, e.origin); }).catch(function (x) { console.warn(x); });
+      }
     } else if (d.pp === 'notif-lepas') {
       langganan().then(function (l) { if (l) return l.unsubscribe(); }).catch(function (x) { console.warn(x); });
     } else if (d.pp === 'berkas' && d.isi instanceof Blob && /^(image\/jpeg|application\/pdf)$/.test(d.isi.type)) {
@@ -65,6 +69,10 @@
   // Izin harus diminta dari ketukan di halaman ini: iPhone menolaknya kalau ketukannya di dalam bingkai
   var notif = null;
   function langganan() { return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }); }
+  function kirimAlamat(l, minta, tujuan, asal) {
+    var k = l.toJSON().keys || {};
+    tujuan.postMessage({ pp: 'notif', alamat: l.endpoint, p256dh: k.p256dh, auth: k.auth, minta: minta }, asal);
+  }
   function pitaNotif(teks, tombol) { $('notif-teks').textContent = teks; $('notif-ya').hidden = !tombol; $('notif').hidden = false; }
   function mintaNotif(kunci, tujuan, asal) {
     notif = { kunci: kunci, tujuan: tujuan, asal: asal };
@@ -86,7 +94,7 @@
       });
     }).then(function (l) {
       $('notif').hidden = true;
-      n.tujuan.postMessage({ pp: 'notif', alamat: l.endpoint }, n.asal);
+      kirimAlamat(l, true, n.tujuan, n.asal);
     }).catch(function (x) { console.warn(x); pitaNotif('Pemberitahuan belum bisa dinyalakan. Matikan mode pesawat dan periksa internet, lalu coba lagi. Kode: ' + (x.name + ' ' + x.message).slice(0, 120)); });
   }
   $('notif-ya').addEventListener('click', function () {
