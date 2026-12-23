@@ -51,7 +51,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 
 ## Aturan usaha
 - Jadwal Videotron & Lighting dan Artis bisa menempel ke orkes (`sumber` = id orkes): tanggal, waktu, alamat selalu ikut orkesnya. Isi LED/lighting di Pembagian -> jadwal vl dibuat otomatis.
-- Kalender hanya untuk jasa sendiri: tombol Videotron, Lighting, Sound, Orkes. Tiga yang pertama satu jenis jadwal (`vl`) dengan satu formulir; layanannya dicentang (`teknis`, minimal satu) dan acara gabungan terhitung di setiap tombolnya. Artis & MC tidak tampil sendiri di kalender.
+- Kalender hanya untuk jasa sendiri: tombol Videotron, Lighting, Sound, Orkes. Tiga yang pertama satu jenis jadwal (`vl`) dengan satu formulir; layanannya dicentang (`teknis`, minimal satu; rigging saja juga boleh, tanpa tombol sehingga selalu tampil di kalender, tanpa VJ, kwitansi Planet Production) dan acara gabungan terhitung di setiap tombolnya. Artis & MC tidak tampil sendiri di kalender.
 - Sewa Alat dan menu Alat sudah dihapus dari web. Tab `alat` dan `rental_jadwal` tetap ada di Sheet (jangan dihapus); isi `rental_jadwal` disalin ke `jadwal_vl` oleh `pindahkanSewa_`.
 - Bentrok hanya pemberitahuan, jadwal tetap boleh disimpan.
 - Jadwal yang punya pembayaran tidak bisa dihapus.

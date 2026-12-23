@@ -112,7 +112,7 @@ function bersihkanJadwal_(jenis, d) {
   if (peran && PERAN_ARTIS.indexOf(peran) < 0) throw new AppError('Pilih Artis atau MC.');
 
   var teknis = jenis === 'vl' ? bersihkanKebutuhan_(d.teknis) : {};
-  if (jenis === 'vl' && !LAYANAN.some(function (l) { return teknis[l[0]]; })) throw new AppError('Centang dulu yang dipakai: Videotron, Lighting, atau Sound.');
+  if (jenis === 'vl' && !teknis.rigging && !LAYANAN.some(function (l) { return teknis[l[0]]; })) throw new AppError('Centang dulu yang dipakai: Videotron, Lighting, Sound, atau Rigging.');
 
   return {
     tanggal_mulai: mulai,
@@ -140,7 +140,7 @@ function bersihkanJadwal_(jenis, d) {
 
 function namaLayanan_(t) {
   var l = LAYANAN.filter(function (x) { return t[x[0]]; }).map(function (x) { return x[1]; });
-  return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' & $1') : 'Videotron'; // jadwal lama yang belum dicentang
+  return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' & $1') : t.rigging ? 'Rigging' : 'Videotron'; // jadwal lama yang belum dicentang
 }
 
 function soundSaja_(t) { return !!t.sound && !t.videotron && !t.lighting; }
