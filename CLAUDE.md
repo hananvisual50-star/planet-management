@@ -14,7 +14,9 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `GajiVj.gs` gaji VJ per acara videotron (tab `gaji_vj`, daftar nama di tab `vj`, menu sendiri, hanya admin)
 - `Untung.gs` biaya per acara (tab `biaya`, diketik bebas) dan untung bersih (Keuangan, hanya admin)
 - `Tabel.gs` tabel orkes per bulan (nama, bentrok, ongkos) dan tabel booking artis/MC/pemain (tab `artis`, `booking_artis`)
-- `Pemberitahuan.gs` pemberitahuan ke HP lewat Web Push tanpa isi (kunci di Script Property `PUSH_KUNCI`, dibuat sendiri); izin HP diminta di `pwa/app.js`, tulisannya di `pwa/sw.js`
+- `Pemberitahuan.gs` pengiriman ke HP lewat Web Push (kunci di Script Property `PUSH_KUNCI`, dibuat sendiri) dan daftar HP (tab `hp_notif`); izin HP diminta di `pwa/app.js`, ditampilkan `pwa/sw.js`
+- `Enkripsi.gs` mengunci isi pemberitahuan (RFC 8291); `ujiEnkripsi_` mencocokkan dengan contoh resminya
+- `Pengingat.gs` memutuskan apa yang diberitahukan: pemicu `pengingatJadwal` tiap 5 menit membandingkan jadwal dengan tab `notif_jadwal`
 - `dokumen.html` (`window.DOK`) menggambar kwitansi/invoice di canvas lalu jadi JPG/PDF. Latar kwitansi asli: `kop_rd.html`, `kop_pv.html` (data URL, diambil lewat aksi `kopGambar`)
 - `Backup.gs` salinan harian (menyala sendiri saat versi skema naik), periksa & pulihkan salinan (`SPREADSHEET_ID` diarahkan ke Spreadsheet baru, yang lama tidak ditimpa), `Main.gs` `doGet` + dispatcher `api(aksi, token, payload)`
 - `index.html`, `css.html`, `js.html` frontend (di-include lewat template HtmlService)
@@ -64,6 +66,7 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Booking artis (`booking_artis`) hanya tanda di tabel: tidak masuk kalender, tidak dihitung uangnya, tidak dianggap bentrok.
 - Artis & MC tampil per nama (bukan tabel). Nama hanya muncul di bulan yang ada booking atau acaranya; di "Semua" tampil semua nama. Tanggal booking diubah lewat kalender kecil di jendela nama.
 - Pilihan bulan (`pilihBulan`, `cekPeriode_`): tombol Bulan / Tahun / Semua di samping kalender, bukan di dalamnya. `YYYY-MM` satu bulan, `YYYY` satu tahun, kosong = semua.
+- Pemberitahuan HP: jadwal baru, pindah tanggal, batal/dihapus, pengingat 24 jam dan 6 jam sebelum acara (tanpa jam = dianggap 19.00). Perubahan lain tidak diberitahukan. Tanpa harga dan nomor WhatsApp. Penerima menurut hak peran: VJ hanya videotron, lainnya semua. Artis & videotron yang menempel ikut orkesnya; booking artis sendiri tidak diberitahukan.
 - Gaji VJ: satu VJ per acara videotron, besarnya bisa beda tiap acara, dibayar per acara atau sekaligus sebulan. Sengaja terpisah dari menu Keuangan dan tidak dikirim bersama data jadwal.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
 - Bentuk kwitansi: ada lighting = RD Lighting, videotron tanpa lighting = Planet Videotron, lainnya = Planet Production. Sound saja: tanpa kwitansi dan invoice (nanti memakai kwitansi Planet Top Dangdut sendiri), tetapi uang masuknya tetap dicatat.

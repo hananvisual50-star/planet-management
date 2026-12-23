@@ -18,6 +18,8 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 | `Untung.gs` | Biaya per acara dan untung bersih |
 | `Tabel.gs` | Tabel orkes per bulan dan tabel booking artis |
 | `Pemberitahuan.gs` | Pemberitahuan ke HP (Web Push) |
+| `Enkripsi.gs` | Mengunci isi pemberitahuan |
+| `Pengingat.gs` | Pengingat dan kabar perubahan jadwal |
 | `Uji.gs` | Tombol "Periksa sistem" di Pengaturan |
 | `Backup.gs` | Backup harian otomatis |
 | `Main.gs` | Pintu masuk web app + penjaga izin (`api`) |

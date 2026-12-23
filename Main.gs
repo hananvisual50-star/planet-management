@@ -34,6 +34,8 @@ function rute_() {
   gantiPassword:  { fn: aksiGantiPassword, bolehWajib: true },
 
   pushKunci:      { fn: aksiPushKunci },
+  pushDaftar:     { fn: aksiPushDaftar },
+  pushLepas:      { fn: aksiPushLepas },
   pushCoba:       { fn: aksiPushCoba },
 
   kalender:       { fn: aksiKalender },

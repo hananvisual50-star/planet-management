@@ -1,6 +1,6 @@
 'use strict';
 /* Hanya menyimpan halaman pembungkus (bukan data), supaya aplikasi tetap terbuka dan memberi pesan saat tidak ada internet. */
-var NAMA = 'pp-4', ISI = ['./', 'app.js', 'gaya.css', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png'];
+var NAMA = 'pp-5', ISI = ['./', 'app.js', 'gaya.css', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(NAMA).then(function (c) { return c.addAll(ISI.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf('pp-') === 0 && n !== NAMA; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));
@@ -13,9 +13,11 @@ self.addEventListener('fetch', function (e) {
     return r;
   }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || Response.error(); }); }));
 });
-// Pesan dari server datang tanpa isi, jadi tulisannya ada di sini
+// Isi pesan { j: judul, i: isi, t: tanda } sudah dibuka kuncinya oleh browser
 self.addEventListener('push', function (e) {
-  e.waitUntil(self.registration.showNotification('Planet Production', { body: 'Pemberitahuan berhasil masuk di HP ini.', icon: 'ikon-192.png', lang: 'id' }));
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { console.warn(x); }
+  e.waitUntil(self.registration.showNotification(String(d.j || 'Planet Production'), { body: String(d.i || 'Ada kabar jadwal. Buka aplikasi untuk melihatnya.'), tag: String(d.t || 'umum'), icon: 'ikon-192.png', lang: 'id' }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();

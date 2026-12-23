@@ -37,6 +37,7 @@ const Utilities = {
   DigestAlgorithm: { SHA_256: 'SHA_256' },
   Charset: { UTF_8: 'UTF_8' },
   computeDigest: (alg, teks) => signed(crypto.createHash('sha256').update(teks, 'utf8').digest()),
+  computeHmacSha256Signature: (isi, kunci) => signed(crypto.createHmac('sha256', unsigned(kunci)).update(unsigned(isi)).digest()),
   getUuid: () => crypto.randomUUID(),
   formatDate,
   base64Encode: (arr) => unsigned(arr).toString('base64'),
@@ -167,13 +168,13 @@ const DriveApp = {
 };
 
 // Preview tidak mengirim pemberitahuan sungguhan
-const UrlFetchApp = { fetch(alamat) { console.log('[Push tiruan] ' + new URL(alamat).origin); return { getResponseCode: () => 201, getContentText: () => '' }; } };
+const UrlFetchApp = { fetchAll: (l) => l.map((x) => { console.log('[Push tiruan] ' + new URL(x.url).origin); return { getResponseCode: () => 201, getContentText: () => '' }; }) };
 
 const Logger = { log: (...a) => console.log('[Logger]', ...a) };
 const pemicu = [];
 const ScriptApp = {
   getProjectTriggers: () => pemicu.slice(), deleteTrigger(t) { pemicu.splice(pemicu.indexOf(t), 1); },
-  newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, inTimezone() { return this; }, create() { pemicu.push({ getHandlerFunction: () => fn }); } })
+  newTrigger: (fn) => ({ timeBased() { return this; }, everyMinutes() { return this; }, everyDays() { return this; }, atHour() { return this; }, inTimezone() { return this; }, create() { pemicu.push({ getHandlerFunction: () => fn }); } })
 };
 
 module.exports = { Utilities, SpreadsheetApp, PropertiesService, CacheService, LockService, DriveApp, Logger, ScriptApp, UrlFetchApp, props };

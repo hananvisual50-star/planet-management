@@ -125,14 +125,14 @@ function aksiSalinanPeriksa(user, p) { return periksaSalinan_(p.id); }
 /**
  * Pakai lagi data dari satu salinan. Data sekarang TIDAK ditimpa: salinannya digandakan menjadi Spreadsheet baru,
  * lalu web diarahkan ke sana. Spreadsheet lama tetap ada di Drive.
- * Akun, tanda masuk, nomor urut invoice/kwitansi, dan riwayat tetap memakai yang sekarang, supaya
+ * Akun, tanda masuk, HP penerima pemberitahuan, nomor urut invoice/kwitansi, dan riwayat tetap memakai yang sekarang, supaya
  * kata sandi lama tidak hidup lagi dan nomor kwitansi tidak terpakai dua kali.
  */
 function aksiSalinanPulihkan(user, p) {
   var cek = periksaSalinan_(p.id), f = ambilSalinan_(p.id), props = PropertiesService.getScriptProperties();
   denganKunci(function () {
     var idLama = prop_('SPREADSHEET_ID'), lama = ss_(), tetap = {};
-    ['users', 'sessions', 'counters', 'activity_log'].forEach(function (n) { tetap[n] = bacaTabel(n); });
+    ['users', 'sessions', 'counters', 'activity_log', 'hp_notif'].forEach(function (n) { tetap[n] = bacaTabel(n); });
     var baru = f.makeCopy('Planet Production - Data (dari salinan ' + cek.waktu + ')', DriveApp.getRootFolder());
     try {
       _ssCache = SpreadsheetApp.openById(baru.getId());

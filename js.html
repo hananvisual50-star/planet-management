@@ -46,23 +46,25 @@ function sapaPwa() {
     kePwa({ pp: 'siap' }); setTimeout(function () { ok(null); }, 1500);
   });
 }
-/** Coba pemberitahuan: PWA meminta izin HP dan memberi alamat HP, lalu server mengirim setelah jeda. */
-var dengarNotif = null;
-function cobaPemberitahuan() {
+// Pemberitahuan: PWA yang meminta izin HP dan memberi alamat HP; web mendaftarkannya ke akun yang sedang masuk.
+// S.notif = alamat HP ini kalau pemberitahuannya menyala.
+window.addEventListener('message', function (e) {
+  var d = e.data;
+  if (!diPwa || e.origin !== PWA || e.source !== window.top || !d || d.pp !== 'notif' || typeof d.alamat !== 'string' || !S.token) return;
+  if (!d.p256dh) return toast(PWA_LAMA, true);
+  api('pushDaftar', { alamat: d.alamat, p256dh: d.p256dh, auth: d.auth }, true).then(function () {
+    S.notif = d.alamat;
+    if (d.minta) toast('Pemberitahuan sudah menyala di HP ini.');
+  }).catch(function (x) { if (d.minta) galat(x); });
+});
+var PWA_LAMA = 'Aplikasi di HP ini masih versi lama. Tutup dari daftar aplikasi terakhir, lalu buka lagi.';
+/** Setelah masuk: HP yang sudah pernah diizinkan langsung didaftarkan ke akun ini, tanpa bertanya. */
+function sambungNotif() { S.notif = null; if (diPwa) kePwa({ pp: 'notif-cek' }); }
+function nyalakanNotif() {
   if (!diPwa) return toast('Buka lewat aplikasi Planet yang terpasang di HP, lalu coba lagi.', true);
   api('pushKunci').then(function (d) {
-    window.removeEventListener('message', dengarNotif); // percobaan sebelumnya yang tidak selesai
-    window.addEventListener('message', dengarNotif = function (e) {
-      if (e.origin !== PWA || e.source !== window.top || !e.data || e.data.pp !== 'notif') return;
-      window.removeEventListener('message', dengarNotif);
-      if (typeof e.data.alamat !== 'string') return;
-      var m = modal('Coba pemberitahuan', [h('p', { text: 'Tunggu 3 detik, lalu tutup aplikasi ini dan kunci layar HP. Pemberitahuan datang sekitar 15 detik lagi.' })], [btn('Tutup', '', function () { m.tutup(); })]);
-      api('pushCoba', { alamat: e.data.alamat }, true).then(function () { toast('Pemberitahuan sudah dikirim.'); }).catch(function (x) {
-        m.tutup(); if (x.kode === 'PUSH_MATI') kePwa({ pp: 'notif-lepas' }); galat(x);
-      });
-    });
     // PWA versi lama tidak mengenal pesan ini dan diam saja
-    var jam = setTimeout(function () { window.removeEventListener('message', terima); toast('Aplikasi di HP ini masih versi lama. Tutup dari daftar aplikasi terakhir, lalu buka lagi.', true); }, 3000);
+    var jam = setTimeout(function () { window.removeEventListener('message', terima); toast(PWA_LAMA, true); }, 3000);
     function terima(e) {
       if (e.origin !== PWA || e.source !== window.top || !e.data || e.data.pp !== 'notif-terima') return;
       clearTimeout(jam); window.removeEventListener('message', terima);
@@ -70,6 +72,15 @@ function cobaPemberitahuan() {
     window.addEventListener('message', terima);
     kePwa({ pp: 'notif', kunci: d.kunci });
   }).catch(galat);
+}
+function matikanNotif() {
+  api('pushLepas', { alamat: S.notif }).then(function () { S.notif = null; kePwa({ pp: 'notif-lepas' }); toast('Pemberitahuan di HP ini sudah mati.'); }).catch(galat);
+}
+function cobaNotif() {
+  var m = modal('Coba pemberitahuan', [h('p', { text: 'Tunggu 3 detik, lalu tutup aplikasi ini dan kunci layar HP. Pemberitahuan datang sekitar 15 detik lagi.' })], [btn('Tutup', '', function () { m.tutup(); })]);
+  api('pushCoba', { alamat: S.notif }, true).then(function () { toast('Pemberitahuan sudah dikirim.'); }).catch(function (x) {
+    m.tutup(); if (x.kode === 'PUSH_MATI') { S.notif = null; kePwa({ pp: 'notif-lepas' }); } galat(x);
+  });
 }
 function simpanBerkas(blob, nama) {
   if (diPwa) return kePwa({ pp: 'berkas', nama: nama, isi: blob });
@@ -435,7 +446,7 @@ function mulai() {
     var n = new Date();
     S.bulan = S.bulan || { y: n.getFullYear(), m: n.getMonth() + 1 };
     S.tab = 'kalender';
-    kerangka();
+    kerangka(); sambungNotif();
   }).catch(function (e) { if (e.kode !== 'SESI') { toast(e.message, true); tampilLogin(); } });
 }
 
@@ -472,12 +483,15 @@ function kerangka() {
 function tombolAkun() {
   var peran = PERAN[S.user.role].split(' (')[0];
   return h('button', { class: 'akun', type: 'button', 'aria-label': 'Akun ' + S.user.nama, onclick: function () {
-    var m = modal(S.user.nama, [h('p', { class: 'kecil-teks', text: 'Masuk sebagai ' + S.user.username + ' (' + peran + ')' })], [
-      btn('Coba pemberitahuan', '', function () { m.tutup(); cobaPemberitahuan(); }),
+    var m = modal(S.user.nama, [h('p', { class: 'kecil-teks', text: 'Masuk sebagai ' + S.user.username + ' (' + peran + ')' }),
+      bagian('Pemberitahuan di HP', [
+        h('p', { class: 'kecil-teks', text: S.notif ? 'Menyala di HP ini: jadwal baru, pindah tanggal, batal, dan pengingat 24 jam dan 6 jam sebelum acara.' : 'Belum menyala di HP ini.' }),
+        h('div', { class: 'baris-btn' }, S.notif ? [btn('Coba', '', function () { m.tutup(); cobaNotif(); }), btn('Matikan', '', function () { m.tutup(); matikanNotif(); })]
+          : [btn('Nyalakan pemberitahuan', 'pri', function () { m.tutup(); nyalakanNotif(); })])])], [
       btn('Ganti kata sandi', '', function () { m.tutup(); tampilGanti(true); }),
       btn('Keluar', 'bahaya', function () {
         m.tutup();
-        api('logout').catch(function () {}).then(function () { simpanTok(null); S.token = null; tampilLogin(); });
+        api('logout', { alamat: S.notif || '' }).catch(function () {}).then(function () { simpanTok(null); S.token = null; tampilLogin(); });
       })
     ]);
   } }, [h('span', { class: 'inisial', text: S.user.nama.charAt(0).toUpperCase() }), h('span', null, [h('b', { text: S.user.nama }), h('small', { text: peran })])]);
