@@ -1,61 +1,6 @@
 /**
- * Untung.gs — biaya per acara yang diketik sendiri (tab "biaya") dan untung bersih. Hanya admin.
- *
- * Untung bersih satu acara = harga - bayaran artis - gaji VJ - biaya lain.
- * Orkes dihitung bersama jadwal yang menempel kepadanya: artisnya, dan videotronnya (harganya sudah termasuk
- * di harga orkes, jadi yang diambil hanya gaji VJ-nya). Bulan = bulan acara mulai, bukan tanggal bayar.
- * Acara batal: yang dihitung hanya uang yang benar-benar sudah masuk dan sudah keluar.
+ * Biaya.gs — ongkos tugas dan biaya lain per acara orkes (tab "biaya"), diisi lewat Tabel orkes. Hanya admin.
  */
-
-function aksiUntungList_(user, p) {
-  var bulan = cekPeriode_(p.bulan);
-  var semua = semuaJadwal_(), bayar = petaBayar_(), gaji = petaGaji_(), anak = {}, biaya = {}, nama = {};
-  semua.forEach(function (r) { if (r.sumber) (anak[r.sumber] = anak[r.sumber] || []).push(r); });
-  bacaTabel_('biaya').forEach(function (b) {
-    if (!b.tugas) nama[b.nama.toLowerCase()] = b.nama;
-    (biaya[b.jadwal_id] = biaya[b.jadwal_id] || []).push(keBiaya_(b));
-  });
-  return {
-    bulan: bulan,
-    acara: semua.filter(function (r) { return !r.sumber && diPeriode_(r.tanggal_mulai, bulan); }).sort(urutWaktu_)
-      .map(function (r) { return hitungUntung_(r, anak[r.id] || [], bayar, gaji, biaya[r.id] || []); })
-      .filter(function (a) { return a.status !== 'batal' || a.masuk || a.keluar; }),
-    nama: Object.keys(nama).sort().map(function (k) { return nama[k]; })
-  };
-}
-
-/** kurang = isian yang masih kosong. Tanpa harga, untungnya belum bisa dihitung (lengkap = false). */
-function hitungUntung_(r, anak, bayar, gaji, biaya) {
-  var batal = r.status === 'batal', bukanArtis = r._jenis !== 'talent', kurang = [], artis = [], vj = [];
-  var masuk = !bukanArtis ? 0 : batal ? bayar[r.id] || 0 : r.harga;
-  if (bukanArtis && !batal && !r.harga) kurang.push('harga');
-  [r].concat(anak).forEach(function (x) {
-    var mati = x.status === 'batal', g = gaji[x.id];
-    if (x._jenis === 'talent') {
-      var n = mati ? bayar[x.id] || 0 : x.harga;
-      if (n) artis.push({ nama: x.detail, jumlah: n });
-      else if (!mati) kurang.push('bayaran ' + x.detail);
-    } else if (x._jenis === 'vl') {
-      if (g && g.gaji && (!mati || g.dibayar_tgl)) vj.push({ nama: g.vj, jumlah: g.gaji });
-      else if (!mati && pakaiVj_(x)) kurang.push('gaji VJ');
-    }
-  });
-  // Yang biasanya dibayar tetapi ongkosnya belum diisi. Ongkos 0 berarti memang tidak bayar.
-  if (r._jenis === 'orkes' && !batal) {
-    var t = parseJson_(r.teknis, {});
-    ['pemain', 'shooting', 'panggung'].forEach(function (k) {
-      if (terisi_(t[k]) && !biaya.some(function (b) { return b.tugas === k; })) kurang.push('ongkos ' + LABEL_TUGAS[k].toLowerCase());
-    });
-  }
-  var keluar = [artis, vj, biaya].reduce(function (n, l) { return l.reduce(function (m, x) { return m + x.jumlah; }, n); }, 0);
-  return {
-    id: r.id, jenis: r._jenis, teknis: parseJson_(r.teknis, {}), judul: bukanArtis ? r.judul : r.detail + ': ' + r.judul, status: r.status,
-    tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
-    masuk: masuk, sisa: bukanArtis ? Math.max(0, masuk - (bayar[r.id] || 0)) : 0,
-    artis: artis, vj: vj, biaya: biaya.filter(function (b) { return b.jumlah > 0; }), keluar: keluar, untung: masuk - keluar,
-    lengkap: kurang.indexOf('harga') < 0, kurang: kurang
-  };
-}
 
 function keBiaya_(b) { return { id: b.id, nama: b.nama, jumlah: b.jumlah, tugas: b.tugas }; }
 

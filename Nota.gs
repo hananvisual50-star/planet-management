@@ -33,6 +33,28 @@ function hasilTagihan_(user, r) {
   return { event: keEvent_(r, user), pembayaran: daftarBayar_(r.id) };
 }
 
+/**
+ * Menu Kwitansi. p = { bulan: periode, lihat cekPeriode_ }, menurut tanggal acara. Tiap acara membawa daftar pembayarannya.
+ * Tidak termasuk: bayaran artis, sound saja, videotron yang menempel ke orkes (kwitansinya di orkesnya), dan acara batal
+ * — kecuali yang sudah telanjur punya invoice atau kwitansi.
+ */
+function aksiKwitansiList_(user, p) {
+  var bulan = cekPeriode_(p.bulan), bm = {}, per = {};
+  bacaTabel_('pembayaran').forEach(function (b) {
+    delete b._baris;
+    bm[b.jadwal_id] = (bm[b.jadwal_id] || 0) + b.jumlah;
+    (per[b.jadwal_id] = per[b.jadwal_id] || []).push(b);
+  });
+  return {
+    bulan: bulan,
+    acara: semuaJadwal_().filter(function (r) {
+      if (JENIS[r._jenis].biaya || !bisaEdit_(user, r._jenis) || !diPeriode_(r.tanggal_mulai, bulan)) return false;
+      if (r.nota_no || (per[r.id] || []).some(function (b) { return b.kwitansi_no; })) return true;
+      return r.status !== 'batal' && !r.sumber && !tanpaNota_(r);
+    }).sort(urutWaktu_).map(function (r) { return { event: keEvent_(r, user, bm), pembayaran: per[r.id] || [] }; })
+  };
+}
+
 /** Harga, pembayaran, dan sisa untuk satu jadwal. */
 function aksiTagihan_(user, p) {
   var jenis = cekJenis_(p.jenis);
