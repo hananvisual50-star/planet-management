@@ -70,7 +70,7 @@ function acakKurva_(tambahan) {
 function kunciPush_() {
   var props = PropertiesService.getScriptProperties(), isi = props.getProperty('PUSH_KUNCI');
   if (!isi) {
-    isi = denganKunci(function () {
+    isi = denganKunci_(function () {
       var ada = props.getProperty('PUSH_KUNCI');
       if (ada) return ada;
       var c = kurva_(), d = acakKurva_(''), t = kaliTitik_(d, c.g, c.p);
@@ -124,14 +124,14 @@ function kirimPush_(daftar) {
     else if (kode === 404 || kode === 410) { hasil[nomor[i]] = 'mati'; mati[d.hp.alamat] = 1; }
     else console.error('Pemberitahuan ditolak: ' + kode + ' ' + r.getContentText().slice(0, 200));
   });
-  if (Object.keys(mati).length) denganKunci(function () { hapusHp_(function (h) { return mati[h.alamat]; }); });
+  if (Object.keys(mati).length) denganKunci_(function () { hapusHp_(function (h) { return mati[h.alamat]; }); });
   return hasil;
 }
 
 // ---------- HP yang terdaftar (tab hp_notif) ----------
 /** Hapus HP yang cocok. Di dalam kunci. */
 function hapusHp_(cocok) {
-  bacaTabel('hp_notif').filter(cocok).reverse().forEach(function (h) { hapusBaris('hp_notif', h._baris); });
+  bacaTabel_('hp_notif').filter(cocok).reverse().forEach(function (h) { hapusBaris_('hp_notif', h._baris); });
 }
 function alamatHp_(p) {
   var alamat = teks_(p.alamat, 'Alamat HP', 1000, true);
@@ -140,35 +140,35 @@ function alamatHp_(p) {
 }
 
 // ---------- Aksi ----------
-function aksiPushKunci() { return { kunci: kunciPush_().publik }; }
+function aksiPushKunci_() { return { kunci: kunciPush_().publik }; }
 
 /** Daftarkan HP ini ke akun yang sedang masuk. Satu HP hanya milik satu akun: yang terakhir masuk. */
-function aksiPushDaftar(user, p) {
+function aksiPushDaftar_(user, p) {
   var alamat = alamatHp_(p), p256dh = String(p.p256dh || '').replace(/=+$/, ''), auth = String(p.auth || '').replace(/=+$/, '');
   if (!/^[\w-]{87}$/.test(p256dh) || !/^[\w-]{22}$/.test(auth) || !titikHp_(p256dh)) throw new AppError('HP atau browser ini belum didukung.');
   function sama(h) { return h.alamat === alamat && h.user_id === user.id && h.p256dh === p256dh && h.auth === auth; }
-  if (bacaTabel('hp_notif').some(sama)) return { ok: true };
-  denganKunci(function () {
+  if (bacaTabel_('hp_notif').some(sama)) return { ok: true };
+  denganKunci_(function () {
     hapusHp_(function (h) { return h.alamat === alamat; });
-    var milik = bacaTabel('hp_notif').filter(function (h) { return h.user_id === user.id; });
+    var milik = bacaTabel_('hp_notif').filter(function (h) { return h.user_id === user.id; });
     var buang = milik.slice(0, Math.max(0, milik.length - PUSH_MAKS_HP + 1)).map(function (h) { return h.id; });
     hapusHp_(function (h) { return buang.indexOf(h.id) >= 0; });
-    tambahBaris('hp_notif', { id: idBaru('HP'), user_id: user.id, alamat: alamat, p256dh: p256dh, auth: auth, dibuat: sekarang_() });
+    tambahBaris_('hp_notif', { id: idBaru_('HP'), user_id: user.id, alamat: alamat, p256dh: p256dh, auth: auth, dibuat: sekarang_() });
   });
-  catatLog(user.username, 'nyalakan_pemberitahuan', 'hp_notif', '', 'Pemberitahuan dinyalakan di HP');
+  catatLog_(user.username, 'nyalakan_pemberitahuan', 'hp_notif', '', 'Pemberitahuan dinyalakan di HP');
   return { ok: true };
 }
 
-function aksiPushLepas(user, p) {
+function aksiPushLepas_(user, p) {
   var alamat = alamatHp_(p);
-  denganKunci(function () { hapusHp_(function (h) { return h.alamat === alamat && h.user_id === user.id; }); });
+  denganKunci_(function () { hapusHp_(function (h) { return h.alamat === alamat && h.user_id === user.id; }); });
   return { ok: true };
 }
 
 /** Pemberitahuan percobaan ke HP yang meminta (harus HP milik akun ini). */
-function aksiPushCoba(user, p) {
+function aksiPushCoba_(user, p) {
   var alamat = alamatHp_(p);
-  var hp = bacaTabel('hp_notif').filter(function (h) { return h.alamat === alamat && h.user_id === user.id; })[0];
+  var hp = bacaTabel_('hp_notif').filter(function (h) { return h.alamat === alamat && h.user_id === user.id; })[0];
   if (!hp) throw new AppError('Pemberitahuan di HP ini belum menyala. Tekan "Nyalakan pemberitahuan" dulu.', 'PUSH_MATI');
   var cache = CacheService.getScriptCache(), tanda = 'pushcoba_' + user.id;
   if (cache.get(tanda)) throw new AppError('Tunggu setengah menit sebelum mencoba lagi.');

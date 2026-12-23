@@ -153,13 +153,13 @@ function samaLayanan_(a, b) {
 /**
  * Jenis "Sewa Alat" sudah dihapus dari web. Isinya disalin ke jadwal_vl dengan id yang sama, jadi pembayaran, biaya,
  * dan fotonya tetap terhubung. Layanan ditebak dari tulisannya. Baris aslinya tidak dihapus, hanya ditandai di kolom
- * sumber supaya tidak disalin dua kali. Dipanggil setupAwal, juga saat salinan lama dikembalikan.
+ * sumber supaya tidak disalin dua kali. Dipanggil setupAwal_, juga saat salinan lama dikembalikan.
  */
 function pindahkanSewa_() {
   var alat = {}, pindah = {};
-  var sewa = bacaTabel('rental_jadwal').filter(function (r) { return r.id && r.sumber !== 'dipindah'; });
+  var sewa = bacaTabel_('rental_jadwal').filter(function (r) { return r.id && r.sumber !== 'dipindah'; });
   if (!sewa.length) return;
-  bacaTabel('alat').forEach(function (a) { alat[a.id] = a; });
+  bacaTabel_('alat').forEach(function (a) { alat[a.id] = a; });
   sewa.forEach(function (r) {
     var daftar = parseJson_(r.alat, []).filter(function (x) { return alat[x.id]; });
     var teks = [r.judul, r.detail, r.catatan].concat(daftar.map(function (x) { return alat[x.id].nama + ' ' + alat[x.id].kategori; })).join(' ').toLowerCase();
@@ -172,13 +172,13 @@ function pindahkanSewa_() {
     baru.teknis = JSON.stringify(t);
     baru.catatan = [r.catatan, isiAlat ? 'Alat: ' + isiAlat : ''].filter(Boolean).join('. ').slice(0, 500);
     baru.sumber = '';
-    if (!cariId('jadwal_vl', 'id', r.id)) tambahBaris('jadwal_vl', baru);
+    if (!cariId_('jadwal_vl', 'id', r.id)) tambahBaris_('jadwal_vl', baru);
     pindah[r.id] = 1;
   });
-  bacaTabel('pembayaran').forEach(function (b) {
-    if (pindah[b.jadwal_id] && b.jenis === 'rental') { b.jenis = 'vl'; ubahBaris('pembayaran', b._baris, b); }
+  bacaTabel_('pembayaran').forEach(function (b) {
+    if (pindah[b.jadwal_id] && b.jenis === 'rental') { b.jenis = 'vl'; ubahBaris_('pembayaran', b._baris, b); }
   });
-  sewa.forEach(function (r) { r.sumber = 'dipindah'; ubahBaris('rental_jadwal', r._baris, r); });
+  sewa.forEach(function (r) { r.sumber = 'dipindah'; ubahBaris_('rental_jadwal', r._baris, r); });
 }
 
 // --- Baca & susun data -----------------------------------------------------
@@ -186,7 +186,7 @@ function pindahkanSewa_() {
 function semuaJadwal_() {
   var out = [];
   Object.keys(JENIS).forEach(function (j) {
-    bacaTabel(JENIS[j].sheet).forEach(function (r) { r._jenis = j; out.push(r); });
+    bacaTabel_(JENIS[j].sheet).forEach(function (r) { r._jenis = j; out.push(r); });
   });
   return out;
 }
@@ -218,14 +218,14 @@ function keEvent_(r, user, bayarMap) {
 
 function ambilJadwal_(jenis, id) {
   cekJenis_(jenis);
-  var r = cariId(JENIS[jenis].sheet, 'id', String(id || ''));
+  var r = cariId_(JENIS[jenis].sheet, 'id', String(id || ''));
   if (!r) throw new AppError('Jadwal tidak ditemukan.');
   r._jenis = jenis;
   return r;
 }
 
 /** Acara yang beririsan dengan bulan "YYYY-MM". */
-function aksiKalender(user, p) {
+function aksiKalender_(user, p) {
   var bulan = cekPeriode_(p.bulan);
   var bm = lihatHp_(user) ? petaBayar_() : {};
   var semua = semuaJadwal_().filter(function (r) { return bolehLihat_(user, r); });
@@ -239,7 +239,7 @@ function urutWaktu_(a, b) {
 }
 
 /** Daftar jadwal: yang akan datang, atau yang sudah lewat (lewat = true). p.jenis boleh kosong = semua. */
-function aksiJadwalList(user, p) {
+function aksiJadwalList_(user, p) {
   var ini = Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd');
   var jenis = p.jenis ? cekJenis_(p.jenis) : '';
   var bm = lihatHp_(user) ? petaBayar_() : {};
@@ -252,10 +252,10 @@ function aksiJadwalList(user, p) {
 }
 
 /** Isian yang pernah dipakai, untuk pilihan otomatis di form. */
-function aksiSaran() {
+function aksiSaran_() {
   var s = { artis: {}, klien: {}, lokasi: {} }, hp = {};
   TUGAS.forEach(function (k) { s[k] = {}; });
-  bacaTabel('artis').forEach(function (a) { if (a.aktif === 1) s[a.peran === 'Pemain' ? 'pemain' : 'artis'][a.nama] = 1; });
+  bacaTabel_('artis').forEach(function (a) { if (a.aktif === 1) s[a.peran === 'Pemain' ? 'pemain' : 'artis'][a.nama] = 1; });
   semuaJadwal_().forEach(function (r) {
     if (r.klien) s.klien[r.klien] = 1;
     if (r.klien && r.hp) hp[r.klien] = r.hp;
@@ -355,7 +355,7 @@ function judulVl_(o, t) {
 
 /** Jadwal yang menempel ke orkes, terurut dari baris terbawah supaya aman dihapus berurutan. */
 function anakOrkes_(jenis, idOrkes) {
-  return bacaTabel(JENIS[jenis].sheet).filter(function (r) { return r.sumber === idOrkes; })
+  return bacaTabel_(JENIS[jenis].sheet).filter(function (r) { return r.sumber === idOrkes; })
     .sort(function (a, b) { return b._baris - a._baris; });
 }
 
@@ -364,8 +364,8 @@ function cekBolehHapus_(r) {
   if (petaBayar_()[r.id]) {
     throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan pembayaran. Hapus dulu pembayarannya, atau ubah statusnya menjadi batal.');
   }
-  if (bacaTabel('biaya').some(function (b) { return b.jadwal_id === r.id && b.jumlah > 0; })) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan biaya. Hubungi admin untuk menghapus biayanya dulu, atau ubah statusnya menjadi batal.');
-  var g = cariId('gaji_vj', 'jadwal_id', r.id);
+  if (bacaTabel_('biaya').some(function (b) { return b.jadwal_id === r.id && b.jumlah > 0; })) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan biaya. Hubungi admin untuk menghapus biayanya dulu, atau ubah statusnya menjadi batal.');
+  var g = cariId_('gaji_vj', 'jadwal_id', r.id);
   if (g && g.dibayar_tgl) throw new AppError('Jadwal "' + r.judul + '" sudah punya catatan gaji VJ yang dibayar. Hubungi admin, atau ubah statusnya menjadi batal.');
 }
 
@@ -376,14 +376,14 @@ function samakanAnak_(o, statusBerubah) {
     r.judul = judulVl_(o, parseJson_(r.teknis, {}));
     if (statusBerubah) r.status = o.status;
     r.diubah = sekarang_();
-    ubahBaris(JENIS.vl.sheet, r._baris, r);
+    ubahBaris_(JENIS.vl.sheet, r._baris, r);
   });
   anakOrkes_('talent', o.id).forEach(function (r) {
     ikutOrkes_(r, o);
     r.judul = o.judul;
     if (statusBerubah) r.status = o.status;
     r.diubah = sekarang_();
-    ubahBaris(JENIS.talent.sheet, r._baris, r);
+    ubahBaris_(JENIS.talent.sheet, r._baris, r);
   });
 }
 
@@ -403,12 +403,12 @@ function bentrokArtisIkut_(o) {
  * LED/lighting terisi -> jadwal Videotron & Lighting dibuat/diperbarui; dikosongkan -> dihapus.
  * Isian yang sudah dilengkapi tim videotron (ukuran, genset, rigging, dst.) tidak ditimpa.
  */
-function aksiPembagianSimpan(user, p) {
+function aksiPembagianSimpan_(user, p) {
   var d = p.data && typeof p.data === 'object' ? p.data : {}, tugas = {};
   TUGAS.forEach(function (k) { tugas[k] = teks_(d[k], 'Isian ' + LABEL_TUGAS[k], 100, false); });
   var ongkos = p.ongkos && typeof p.ongkos === 'object' ? bersihkanOngkos_(user, p.ongkos) : null;
 
-  var hasil = denganKunci(function () {
+  var hasil = denganKunci_(function () {
     var o = ambilJadwal_('orkes', p.id);
     var lama = parseJson_(o.teknis, {});
     var berubah = {}; // hanya nama yang baru diganti yang diperiksa bentroknya
@@ -419,10 +419,10 @@ function aksiPembagianSimpan(user, p) {
     var adaLed = terisi_(tugas.led), adaLampu = terisi_(tugas.lighting), anak = anakOrkes_('vl', o.id);
     if (!adaLed && !adaLampu) {
       anak.forEach(cekBolehHapus_);
-      anak.forEach(function (r) { hapusBaris(JENIS.vl.sheet, r._baris); hapusGaji_(r.id); });
+      anak.forEach(function (r) { hapusBaris_(JENIS.vl.sheet, r._baris); hapusGaji_(r.id); });
     } else {
       var r = anak[0] || {
-        id: idBaru(JENIS.vl.prefix), klien: '', crew: '', alat: '[]', harga: 0, catatan: '', nota_no: '', nota_foto: '[]',
+        id: idBaru_(JENIS.vl.prefix), klien: '', crew: '', alat: '[]', harga: 0, catatan: '', nota_no: '', nota_foto: '[]',
         status: o.status, dibuat_oleh: user.username, dibuat: sekarang_(), teknis: '{}', sumber: o.id, peran: '', hp: ''
       };
       var t = bersihkanKebutuhan_(parseJson_(r.teknis, {}));
@@ -432,15 +432,15 @@ function aksiPembagianSimpan(user, p) {
       r.judul = judulVl_(o, t);
       r.detail = [adaLed ? 'LED: ' + tugas.led : '', adaLampu ? 'Lighting: ' + tugas.lighting : ''].filter(Boolean).join(', ').slice(0, 150);
       r.diubah = sekarang_();
-      if (r._baris) ubahBaris(JENIS.vl.sheet, r._baris, r); else tambahBaris(JENIS.vl.sheet, r);
+      if (r._baris) ubahBaris_(JENIS.vl.sheet, r._baris, r); else tambahBaris_(JENIS.vl.sheet, r);
     }
     o.teknis = JSON.stringify(tugas);
     o.diubah = sekarang_();
-    ubahBaris(JENIS.orkes.sheet, o._baris, o);
+    ubahBaris_(JENIS.orkes.sheet, o._baris, o);
     if (ongkos) simpanOngkos_(user, o.id, ongkos);
     return { tersimpan: true, bentrok: bentrok, videotron: adaLed || adaLampu, judul: o.judul, id: o.id };
   });
-  if (hasil.tersimpan) catatLog(user.username, 'pembagian_tugas', JENIS.orkes.sheet, hasil.id, 'Pembagian tugas: ' + hasil.judul);
+  if (hasil.tersimpan) catatLog_(user.username, 'pembagian_tugas', JENIS.orkes.sheet, hasil.id, 'Pembagian tugas: ' + hasil.judul);
   return hasil;
 }
 
@@ -450,16 +450,16 @@ function aksiPembagianSimpan(user, p) {
  * p = { jenis, id?, data, paksa? }. Untuk artis, data.sumber = id orkes (kosong = kunci tanggal saja).
  * Jika ada bentrok dan paksa bukan true, tidak disimpan; daftar bentrok dikembalikan untuk dikonfirmasi.
  */
-function aksiJadwalSimpan(user, p) {
+function aksiJadwalSimpan_(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
   var idEdit = p.id ? String(p.id) : '';
   var data = p.data && typeof p.data === 'object' ? p.data : {};
 
-  var hasil = denganKunci(function () {
+  var hasil = denganKunci_(function () {
     var lama = idEdit ? ambilJadwal_(jenis, idEdit) : null;
     var sumber = jenis === 'talent' ? String(data.sumber || '') : lama ? lama.sumber : '';
-    var orkes = sumber ? cariId(JENIS.orkes.sheet, 'id', sumber) : null;
+    var orkes = sumber ? cariId_(JENIS.orkes.sheet, 'id', sumber) : null;
     if (sumber && !orkes) {
       if (jenis === 'talent') throw new AppError('Jadwal orkes yang dipilih sudah tidak ada.');
       sumber = '';
@@ -486,7 +486,7 @@ function aksiJadwalSimpan(user, p) {
     if (bentrok.length && p.paksa !== true) return { tersimpan: false, bentrok: bentrok };
 
     var baris = {
-      id: lama ? lama.id : idBaru(JENIS[jenis].prefix),
+      id: lama ? lama.id : idBaru_(JENIS[jenis].prefix),
       tanggal_mulai: bersih.tanggal_mulai, tanggal_selesai: bersih.tanggal_selesai,
       judul: bersih.judul, klien: bersih.klien, lokasi: bersih.lokasi,
       jam_mulai: bersih.jam_mulai, jam_selesai: bersih.jam_selesai, detail: bersih.detail,
@@ -498,13 +498,13 @@ function aksiJadwalSimpan(user, p) {
       dibuat: lama ? lama.dibuat : sekarang_(), diubah: sekarang_(),
       waktu: bersih.waktu, link_peta: bersih.link_peta, teknis: JSON.stringify(bersih.teknis), sumber: sumber, peran: bersih.peran, hp: bersih.hp
     };
-    if (lama) ubahBaris(JENIS[jenis].sheet, lama._baris, baris); else tambahBaris(JENIS[jenis].sheet, baris);
+    if (lama) ubahBaris_(JENIS[jenis].sheet, lama._baris, baris); else tambahBaris_(JENIS[jenis].sheet, baris);
     if (jenis === 'orkes' && lama) samakanAnak_(baris, lama.status !== baris.status);
     return { tersimpan: true, id: baris.id, bentrok: bentrok, judul: baris.judul, tanggal: baris.tanggal_mulai };
   });
 
   if (hasil.tersimpan) {
-    catatLog(user.username, idEdit ? 'ubah_jadwal' : 'tambah_jadwal', JENIS[jenis].sheet, hasil.id,
+    catatLog_(user.username, idEdit ? 'ubah_jadwal' : 'tambah_jadwal', JENIS[jenis].sheet, hasil.id,
       (idEdit ? 'Ubah ' : 'Tambah ') + JENIS[jenis].label + ': ' + hasil.judul + ' (' + tglIndo_(hasil.tanggal) + ')' +
       (hasil.bentrok.length ? ' [disimpan walau ada ' + hasil.bentrok.length + ' bentrok]' : ''));
   }
@@ -512,10 +512,10 @@ function aksiJadwalSimpan(user, p) {
 }
 
 /** Hapus jadwal. Menghapus orkes ikut menghapus jadwal videotron & artis yang menempel. */
-function aksiJadwalHapus(user, p) {
+function aksiJadwalHapus_(user, p) {
   var jenis = cekJenis_(p.jenis);
   wajibEdit_(user, jenis);
-  var dihapus = denganKunci(function () {
+  var dihapus = denganKunci_(function () {
     var r = ambilJadwal_(jenis, p.id), anak = [];
     if (jenis === 'orkes') {
       anakOrkes_('vl', r.id).forEach(function (x) { x._jenis = 'vl'; anak.push(x); });
@@ -523,7 +523,7 @@ function aksiJadwalHapus(user, p) {
     }
     var semua = [r].concat(anak);
     semua.forEach(cekBolehHapus_);
-    semua.forEach(function (x) { hapusBaris(JENIS[x._jenis].sheet, x._baris); hapusGaji_(x.id); hapusBiaya_(x.id); });
+    semua.forEach(function (x) { hapusBaris_(JENIS[x._jenis].sheet, x._baris); hapusGaji_(x.id); hapusBiaya_(x.id); });
     return semua;
   });
   dihapus.forEach(function (x) {
@@ -531,7 +531,7 @@ function aksiJadwalHapus(user, p) {
     parseJson_(x.nota_foto, []).forEach(function (fid) {
       try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { console.error('Foto tidak bisa dihapus: ' + e); }
     });
-    catatLog(user.username, 'hapus_jadwal', JENIS[x._jenis].sheet, x.id, 'Hapus ' + JENIS[x._jenis].label + ': ' + x.judul + ' (' + tglIndo_(x.tanggal_mulai) + ')' + (x.nota_no ? ', invoice ' + x.nota_no : ''));
+    catatLog_(user.username, 'hapus_jadwal', JENIS[x._jenis].sheet, x.id, 'Hapus ' + JENIS[x._jenis].label + ': ' + x.judul + ' (' + tglIndo_(x.tanggal_mulai) + ')' + (x.nota_no ? ', invoice ' + x.nota_no : ''));
   });
   return { ok: true };
 }

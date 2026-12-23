@@ -35,18 +35,18 @@ function bangunKonteks() {
 
 function seed(c) {
   const run = (kode) => vm.runInContext(kode, c);
-  // Tab + header (sama seperti setupAwal, versi memori)
+  // Tab + header (sama seperti setupAwal_, versi memori)
   run(`
     var ss = SpreadsheetApp.openById('SS-PREVIEW');
     ss.getSheets().forEach(function (s) { ss.deleteSheet(s); });
     Object.keys(SCHEMA).forEach(function (n) { ss.insertSheet(n).appendRow(SCHEMA[n]); });
-    Object.keys(CONFIG_DEFAULT).forEach(function (k) { tambahBaris('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] }); });
+    Object.keys(CONFIG_DEFAULT).forEach(function (k) { tambahBaris_('app_config', { kunci: k, isi: CONFIG_DEFAULT[k] }); });
   `);
   // Akun tes: semuanya berpassword "tes12345", tidak wajib ganti password
   run(`
     [['admin', 'Admin Tes', 'admin'], ['orkes', 'Editor Orkes', 'editor_orkes'], ['vl', 'Editor VL', 'editor_vl'], ['crew', 'Crew Tes', 'crew']].forEach(function (u) {
       var salt = buatSalt_();
-      tambahBaris('users', { id: idBaru('U'), username: u[0], nama: u[1], role: u[2], salt: salt, hash: hashPassword_('${PW_TES}', salt), wajib_ganti: 0, aktif: 1, cabut_ms: 0, dibuat: sekarang_(), login_terakhir: '' });
+      tambahBaris_('users', { id: idBaru_('U'), username: u[0], nama: u[1], role: u[2], salt: salt, hash: hashPassword_('${PW_TES}', salt), wajib_ganti: 0, aktif: 1, cabut_ms: 0, dibuat: sekarang_(), login_terakhir: '' });
     });
   `);
   // Contoh jadwal di bulan berjalan (termasuk satu bentrok crew "Budi" supaya peringatan bisa dicoba)
@@ -54,7 +54,7 @@ function seed(c) {
     var now = new Date(), y = now.getFullYear(), m = ('0' + (now.getMonth() + 1)).slice(-2);
     function t(d) { return y + '-' + m + '-' + ('0' + d).slice(-2); }
     function j(jenis, d1, d2, judul, klien, lokasi, jm, js, detail, crew, harga, teknis) {
-      tambahBaris(JENIS[jenis].sheet, { id: idBaru(JENIS[jenis].prefix), tanggal_mulai: t(d1), tanggal_selesai: t(d2), judul: judul, klien: klien, lokasi: lokasi,
+      tambahBaris_(JENIS[jenis].sheet, { id: idBaru_(JENIS[jenis].prefix), tanggal_mulai: t(d1), tanggal_selesai: t(d2), judul: judul, klien: klien, lokasi: lokasi,
         jam_mulai: jm, jam_selesai: js, detail: detail, crew: crew, alat: '[]', harga: harga, catatan: '', nota_no: '', nota_foto: '[]',
         status: 'pasti', dibuat_oleh: 'admin', dibuat: sekarang_(), diubah: sekarang_(), waktu: jm ? (jm < '12' ? 'PAGI' : jm < '18' ? 'SIANG' : 'MALAM') : 'SIANG', link_peta: '', teknis: JSON.stringify(teknis), sumber: '', peran: jenis === 'talent' ? 'MC' : '' });
     }

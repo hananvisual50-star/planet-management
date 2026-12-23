@@ -8,7 +8,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 |---|---|
 | `appsscript.json` | Izin & pengaturan web app |
 | `Config.gs` | Konstanta, skema tab, pembaca Script Properties |
-| `Data.gs` | Baca/tulis Google Sheets, log, `setupAwal`, `setupOtomatis` |
+| `Data.gs` | Baca/tulis Google Sheets, log, `setupOtomatis` |
 | `Auth.gs` | Hash password, login, sesi, kelola akun, `buatAdminPertama` |
 | `Jadwal.gs` | Validasi, izin, kalender, cek bentrok |
 | `Nota.gs` | Nomor invoice dan kwitansi, pembayaran, foto bukti |
@@ -45,7 +45,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
    - `NOTA_FOLDER_ID` = ID folder foto nota
    - `BACKUP_FOLDER_ID` = ID folder backup
    - `PEPPER` = teks acak panjang (≥ 40 karakter), catat di tempat aman
-4. Jalankan fungsi **`setupAwal`** untuk membuat semua tab.
+4. Jalankan fungsi **`setupOtomatis`** untuk membuat semua tab.
 
 ## Langkah 3 — Buat admin pertama
 1. Jalankan fungsi **`buatAdminPertama`**.
@@ -53,7 +53,7 @@ Aplikasi jadwal & nota, 100% Google (gratis). Anda hanya butuh akun Google biasa
 3. Fungsi menolak jalan lagi jika admin sudah ada.
 
 ## Langkah 4 — Pasang backup harian
-Menyala sendiri saat web pertama dibuka; statusnya ada di menu Pengaturan. Kalau perlu manual, jalankan fungsi **`pasangTriggerBackup`** sekali. Backup berjalan tiap hari sekitar jam 02.00 WIB, menyimpan 30 salinan terakhir di folder backup. Di menu **Pemicu (Triggers)** di kiri, Anda bisa mengatur notifikasi email jika backup gagal.
+Menyala sendiri saat web pertama dibuka; statusnya ada di menu Pengaturan. Kalau mati, tekan **Nyalakan salinan harian** di menu itu. Backup berjalan tiap hari sekitar jam 02.00 WIB, menyimpan 30 salinan terakhir di folder backup. Di menu **Pemicu (Triggers)** di kiri, Anda bisa mengatur notifikasi email jika backup gagal.
 
 ## Langkah 5 — Deploy web app
 1. Klik **Deploy → New deployment** → ikon roda gigi → **Web app**.
@@ -110,7 +110,7 @@ Tips umum: biarkan satu admin yang mengelola deploy; backup manual bisa dipicu d
 
 ## Pemecahan masalah
 - **"Konfigurasi server belum lengkap"** → Script Properties belum terisi; ulangi Langkah 2.
-- **"Database belum disiapkan"** → jalankan `setupAwal`.
+- **"Database belum disiapkan"** → jalankan `setupOtomatis`.
 - **Layar putih setelah deploy** → pastikan file bernama `index`, `css`, `js` persis dan sudah deploy *New version*.
 - **Lupa kata sandi admin**: di halaman masuk tekan *Lupa kata sandi?*, lalu *Buat kode*. Kode muncul sebagai file teks di Google Drive akun pemilik web (berlaku 30 menit). Cara lama tetap bisa: hapus baris admin di tab `users`, jalankan `buatAdminPertama`.
 - **Tombol Cetak tidak jalan** → pakai *Unduh PDF*, lalu cetak dari PDF.
