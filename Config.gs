@@ -24,7 +24,7 @@ var APP = {
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
-var ROLES = ['admin', 'editor_orkes', 'editor_vl', 'crew'];
+var ROLES = ['admin', 'editor_orkes', 'editor_vl', 'vj', 'crew']; // vj: jadwal videotron dan gajinya sendiri
 var JADWAL_STATUS = ['pasti', 'tentatif', 'batal'];
 
 /** Waktu acara dan perkiraan jamnya (dipakai cek bentrok bila jam tidak diisi). */

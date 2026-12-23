@@ -191,7 +191,14 @@ function semuaJadwal_() {
   return out;
 }
 
-/** Bentuk objek acara yang dikirim ke frontend. Crew tidak melihat harga dan nomor WhatsApp pemesan. */
+/** Kru dan VJ tidak melihat harga maupun nomor WhatsApp pemesan. Pengurus orkes tidak melihat harga videotron/lighting/sound. */
+function lihatHp_(user) { return user.role !== 'crew' && user.role !== 'vj'; }
+function lihatHarga_(user, jenis) { return lihatHp_(user) && !(user.role === 'editor_orkes' && jenis === 'vl'); }
+
+/** VJ hanya menerima jadwal videotron. */
+function bolehLihat_(user, r) { return user.role !== 'vj' || r._jenis === 'vl' && pakaiVj_(r); }
+
+/** Bentuk objek acara yang dikirim ke frontend. */
 function keEvent_(r, user, bayarMap) {
   var ev = {
     id: r.id, jenis: r._jenis, tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
@@ -200,8 +207,8 @@ function keEvent_(r, user, bayarMap) {
     fotoCount: parseJson_(r.nota_foto, []).length, dibuat_oleh: r.dibuat_oleh,
     waktu: r.waktu, link_peta: r.link_peta, teknis: parseJson_(r.teknis, {}), sumber: r.sumber, peran: r.peran
   };
-  if (user.role !== 'crew') {
-    ev.hp = r.hp;
+  if (lihatHp_(user)) ev.hp = r.hp;
+  if (lihatHarga_(user, r._jenis)) {
     ev.harga = r.harga;
     ev.nota_no = r.nota_no;
     ev.dibayar = (bayarMap || petaBayar_())[r.id] || 0;
@@ -220,8 +227,8 @@ function ambilJadwal_(jenis, id) {
 /** Acara yang beririsan dengan bulan "YYYY-MM". */
 function aksiKalender(user, p) {
   var bulan = cekPeriode_(p.bulan);
-  var bm = user.role === 'crew' ? {} : petaBayar_();
-  var semua = semuaJadwal_();
+  var bm = lihatHp_(user) ? petaBayar_() : {};
+  var semua = semuaJadwal_().filter(function (r) { return bolehLihat_(user, r); });
   var hasil = semua.filter(function (r) { return lewatPeriode_(r, bulan); }).map(function (r) { return keEvent_(r, user, bm); });
   hasil.sort(urutWaktu_);
   return { events: hasil, ringkas: ringkasan_(user, semua, bm) };
@@ -235,9 +242,9 @@ function urutWaktu_(a, b) {
 function aksiJadwalList(user, p) {
   var ini = Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd');
   var jenis = p.jenis ? cekJenis_(p.jenis) : '';
-  var bm = user.role === 'crew' ? {} : petaBayar_();
+  var bm = lihatHp_(user) ? petaBayar_() : {};
   var hasil = semuaJadwal_().filter(function (r) {
-    return (!jenis || r._jenis === jenis) && (p.semua === true || (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini));
+    return bolehLihat_(user, r) && (!jenis || r._jenis === jenis) && (p.semua === true || (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini));
   });
   hasil.sort(urutWaktu_);
   if (p.lewat === true && p.semua !== true) hasil.reverse();

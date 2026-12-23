@@ -38,7 +38,7 @@ function ringkasan_(user, jadwal, bayar) {
       .sort(urutWaktu_).map(function (r) { return keEvent_(r, user, bayar); });
   }
   var hasil = { hariIni: pada(ini), besok: pada(besok) };
-  if (user.role !== 'crew') {
+  if (lihatHp_(user)) { // kru dan VJ tidak menerima tagihan
     var l = belumLunas_(user, jadwal, bayar);
     hasil.tagihan = {
       jumlah: l.length,
