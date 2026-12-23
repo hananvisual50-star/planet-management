@@ -399,7 +399,7 @@ function bentrokArtisIkut_(o) {
 
 /**
  * p = { id, data: {pemain, panggung, ...}, ongkos: {pemain: 5000000, ...}, paksa? }. Simpan pembagian tugas satu orkes.
- * ongkos (hanya admin) dicatat di tab biaya, jadi ikut mengurangi untung bersih.
+ * ongkos (hanya admin) dicatat di tab biaya.
  * LED/lighting terisi -> jadwal Videotron & Lighting dibuat/diperbarui; dikosongkan -> dihapus.
  * Isian yang sudah dilengkapi tim videotron (ukuran, genset, rigging, dst.) tidak ditimpa.
  */

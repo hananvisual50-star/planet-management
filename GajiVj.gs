@@ -1,9 +1,8 @@
 /**
- * GajiVj.gs — gaji VJ per acara videotron. Diatur admin; akun VJ hanya melihat gajinya sendiri
- * (nama akunnya harus sama dengan nama VJ, huruf besar/kecil tidak dibedakan).
- * Satu jadwal videotron = satu VJ = paling banyak satu baris di tab gaji_vj. Besar gaji bisa berbeda tiap acara.
- * Dibayar per acara atau beberapa acara sekaligus. dibayar_tgl kosong = belum dibayar.
- * Sengaja terpisah: tidak ikut dihitung di menu Keuangan, dan tidak dikirim bersama data jadwal.
+ * GajiVj.gs — VJ tiap acara videotron, dan tanda gajinya sudah dibayar atau belum. Diatur admin; akun VJ hanya melihat
+ * acaranya sendiri (nama akunnya harus sama dengan nama VJ, huruf besar/kecil tidak dibedakan).
+ * Satu jadwal videotron = satu VJ = paling banyak satu baris di tab gaji_vj. dibayar_tgl kosong = belum dibayar.
+ * Besar gaji tidak dipakai lagi: kolom gaji lama dibiarkan di Sheet, tidak pernah dikirim ke layar.
  */
 
 /** Jadwal vl yang hanya lighting, sound, atau rigging tidak memakai VJ. */
@@ -59,32 +58,32 @@ function aksiVjSimpan_(user, p) {
   return { ok: true };
 }
 
-/** p = { vj, daftar: [{ id: id jadwal, gaji }] }. Beri satu VJ beberapa acara sekaligus, masing-masing dengan gajinya. */
+/** p = { vj, ids: [id jadwal] }. Beri satu VJ beberapa acara sekaligus. */
 function aksiGajiPilih_(user, p) {
-  var vj = teks_(p.vj, 'Nama VJ', 60, true), isi = {}, total = 0;
-  if (!Array.isArray(p.daftar) || !p.daftar.length) throw new AppError('Pilih dulu acaranya.');
-  if (p.daftar.length > 100) throw new AppError('Terlalu banyak acara sekaligus.');
-  p.daftar.forEach(function (x) { isi[String(x && x.id || '')] = angka_(x && x.gaji, 'Gaji', 0, 1000000000); });
+  var vj = teks_(p.vj, 'Nama VJ', 60, true), ids = {};
+  if (!Array.isArray(p.ids) || !p.ids.length) throw new AppError('Pilih dulu acaranya.');
+  if (p.ids.length > 100) throw new AppError('Terlalu banyak acara sekaligus.');
+  p.ids.forEach(function (id) { ids[String(id)] = true; });
+  ids = Object.keys(ids);
   denganKunci_(function () {
     var jadwal = {}, gaji = petaGaji_();
     bacaTabel_(JENIS.vl.sheet).forEach(function (r) { jadwal[r.id] = r; });
-    Object.keys(isi).forEach(function (id) {
+    ids.forEach(function (id) {
       if (!jadwal.hasOwnProperty(id)) throw new AppError('Ada jadwal yang sudah tidak ada. Buka ulang halaman ini.');
       if (gaji[id]) throw new AppError('Acara "' + jadwal[id].judul + '" sudah punya VJ. Buka ulang halaman ini.');
     });
     vj = namaVj_(vj);
-    Object.keys(isi).forEach(function (id) {
-      total += isi[id];
-      tambahBaris_('gaji_vj', { id: idBaru_('G'), jadwal_id: id, vj: vj, gaji: isi[id], dibayar_tgl: '', catatan: '', dibuat_oleh: user.username, dibuat: sekarang_(), diubah: sekarang_() });
+    ids.forEach(function (id) {
+      tambahBaris_('gaji_vj', { id: idBaru_('G'), jadwal_id: id, vj: vj, gaji: 0, dibayar_tgl: '', catatan: '', dibuat_oleh: user.username, dibuat: sekarang_(), diubah: sekarang_() });
     });
   });
-  catatLog_(user.username, 'isi_gaji_vj', 'gaji_vj', Object.keys(isi).join(', '), 'Gaji VJ ' + vj + ': ' + Object.keys(isi).length + ' acara (' + total + ')');
+  catatLog_(user.username, 'isi_vj', 'gaji_vj', ids.join(', '), 'VJ ' + vj + ': ' + ids.length + ' acara');
   return { ok: true };
 }
 
-/** p = { bulan: periode }. Acara videotron di periode itu dan gajinya, serta bulan lain yang gajinya belum dibayar. */
+/** p = { bulan: periode }. Acara videotron di periode itu, serta bulan lain yang acaranya sudah selesai tetapi VJ-nya belum dibayar. */
 function aksiGajiList_(user, p) {
-  var bulan = cekPeriode_(p.bulan);
+  var bulan = cekPeriode_(p.bulan), ini = hariIni_();
   var gaji = petaGaji_(), acara = [], lain = {};
   var sendiri = user.role === 'vj' ? String(user.username).toLowerCase() : ''; // kosong = semua VJ
   function milik(nama) { return !sendiri || String(nama).toLowerCase() === sendiri; }
@@ -96,75 +95,50 @@ function aksiGajiList_(user, p) {
       acara.push({
         id: r.id, judul: r.judul, tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai, waktu: r.waktu,
         jam_mulai: r.jam_mulai, jam_selesai: r.jam_selesai, lokasi: r.lokasi, status: r.status,
-        vj: g ? g.vj : '', gaji: g ? g.gaji : 0, dibayar_tgl: g ? g.dibayar_tgl : '', catatan: g ? g.catatan : ''
+        vj: g ? g.vj : '', dibayar_tgl: g ? g.dibayar_tgl : '', catatan: g ? g.catatan : ''
       });
-    } else if (g && g.gaji && !g.dibayar_tgl) {
-      lain[bln] = lain[bln] || { bulan: bln, jumlah: 0, total: 0 };
+    } else if (g && !g.dibayar_tgl && r.tanggal_selesai < ini) {
+      lain[bln] = lain[bln] || { bulan: bln, jumlah: 0 };
       lain[bln].jumlah++;
-      lain[bln].total += g.gaji;
     }
   });
   return {
-    bulan: bulan, hariIni: hariIni_(), acara: acara.sort(urutWaktu_),
+    bulan: bulan, acara: acara.sort(urutWaktu_),
     lain: Object.keys(lain).sort().map(function (b) { return lain[b]; }),
     vj: daftarVj_(Object.keys(gaji).map(function (k) { return gaji[k]; })).filter(function (v) { return milik(v.nama); })
   };
 }
 
-/** p = { id: id jadwal, vj, gaji, catatan }. Nama dan gaji kosong = hapus catatan. */
+/** p = { id: id jadwal, vj, catatan }. Nama kosong = hapus catatan. */
 function aksiGajiSimpan_(user, p) {
-  var d = { vj: teks_(p.vj, 'Nama VJ', 60, false), gaji: angka_(p.gaji, 'Gaji', 0, 1000000000), catatan: teks_(p.catatan, 'Catatan', 200, false) };
-  if (!d.vj && (d.gaji || d.catatan)) throw new AppError('Nama VJ wajib diisi.');
+  var d = { vj: teks_(p.vj, 'Nama VJ', 60, false), catatan: teks_(p.catatan, 'Catatan', 200, false) };
+  if (!d.vj && d.catatan) throw new AppError('Nama VJ wajib diisi.');
   var r = denganKunci_(function () {
     var row = ambilJadwal_('vl', p.id), g = petaGaji_()[row.id];
-    if (g && g.dibayar_tgl) throw new AppError('Gaji ini sudah ditandai dibayar. Batalkan dulu tandanya kalau mau mengubah.');
+    if (g && g.dibayar_tgl) throw new AppError('VJ acara ini sudah ditandai dibayar. Hilangkan dulu centangnya kalau mau mengubah.');
     if (!d.vj) { if (g) hapusBaris_('gaji_vj', g._baris); return row; }
     d.vj = namaVj_(d.vj); // "budi" dan "Budi" tidak dihitung sebagai dua orang
-    var baris = {
-      id: g ? g.id : idBaru_('G'), jadwal_id: row.id, vj: d.vj, gaji: d.gaji, dibayar_tgl: '', catatan: d.catatan,
-      dibuat_oleh: g ? g.dibuat_oleh : user.username, dibuat: g ? g.dibuat : sekarang_(), diubah: sekarang_()
-    };
-    if (g) ubahBaris_('gaji_vj', g._baris, baris); else tambahBaris_('gaji_vj', baris);
+    if (g) { g.vj = d.vj; g.catatan = d.catatan; g.diubah = sekarang_(); ubahBaris_('gaji_vj', g._baris, g); }
+    else tambahBaris_('gaji_vj', { id: idBaru_('G'), jadwal_id: row.id, vj: d.vj, gaji: 0, dibayar_tgl: '', catatan: d.catatan, dibuat_oleh: user.username, dibuat: sekarang_(), diubah: sekarang_() });
     return row;
   });
-  catatLog_(user.username, 'isi_gaji_vj', 'gaji_vj', r.id, (d.vj ? 'Gaji VJ ' + d.vj + ' (' + d.gaji + '): ' : 'Kosongkan gaji VJ: ') + r.judul);
+  catatLog_(user.username, 'isi_vj', 'gaji_vj', r.id, (d.vj ? 'VJ ' + d.vj + ': ' : 'Kosongkan VJ: ') + r.judul);
   return { ok: true };
 }
 
-/** p = { ids: [id jadwal], tanggal, total }. total = jumlah yang dilihat pengguna; ditolak kalau datanya sudah berubah. */
-function aksiGajiBayar_(user, p) {
-  var tgl = tanggal_(p.tanggal, 'Tanggal bayar', true), ids = {};
-  if (!Array.isArray(p.ids) || !p.ids.length) throw new AppError('Pilih dulu acara yang gajinya dibayar.');
-  if (p.ids.length > 200) throw new AppError('Terlalu banyak acara sekaligus.');
-  p.ids.forEach(function (id) { ids[String(id)] = true; });
+/** p = { id: id jadwal, dibayar: true/false }. Centang "Sudah dibayar". */
+function aksiGajiCentang_(user, p) {
+  if (typeof p.dibayar !== 'boolean') throw new AppError('Isian tidak valid.');
   var hasil = denganKunci_(function () {
-    var peta = petaGaji_(), total = 0, nama = {}, daftar = Object.keys(ids).map(function (id) {
-      var g = peta.hasOwnProperty(id) ? peta[id] : null;
-      if (!g || !g.gaji) throw new AppError('Ada acara yang gajinya belum diisi.');
-      if (g.dibayar_tgl) throw new AppError('Ada gaji yang sudah ditandai dibayar. Buka ulang halaman ini.');
-      total += g.gaji;
-      nama[g.vj] = 1;
-      return g;
-    });
-    if (total !== Number(p.total)) throw new AppError('Jumlah gaji baru saja berubah. Buka ulang halaman ini lalu periksa lagi.');
-    daftar.forEach(function (g) { g.dibayar_tgl = tgl; g.diubah = sekarang_(); ubahBaris_('gaji_vj', g._baris, g); });
-    return { total: total, jumlah: daftar.length, nama: Object.keys(nama).join(', ') };
+    var row = ambilJadwal_('vl', p.id), g = petaGaji_()[row.id];
+    if (!g) throw new AppError('Acara ini belum ada VJ-nya.');
+    if (!!g.dibayar_tgl === p.dibayar) return null; // sudah sesuai
+    g.dibayar_tgl = p.dibayar ? hariIni_() : '';
+    g.diubah = sekarang_();
+    ubahBaris_('gaji_vj', g._baris, g);
+    return { id: row.id, teks: 'Gaji VJ ' + g.vj + (p.dibayar ? ' sudah dibayar: ' : ' ditandai belum dibayar: ') + row.judul };
   });
-  catatLog_(user.username, 'bayar_gaji_vj', 'gaji_vj', Object.keys(ids).join(', '), 'Bayar gaji VJ ' + hasil.nama + ': ' + hasil.jumlah + ' acara (' + hasil.total + ')');
-  return hasil;
-}
-
-/** p = { id: id jadwal }. Tandai lagi sebagai belum dibayar. */
-function aksiGajiBatal_(user, p) {
-  var g = denganKunci_(function () {
-    var x = cariId_('gaji_vj', 'jadwal_id', String(p.id || ''));
-    if (!x || !x.dibayar_tgl) throw new AppError('Gaji ini belum ditandai dibayar.');
-    x.dibayar_tgl = '';
-    x.diubah = sekarang_();
-    ubahBaris_('gaji_vj', x._baris, x);
-    return x;
-  });
-  catatLog_(user.username, 'batal_bayar_gaji_vj', 'gaji_vj', g.jadwal_id, 'Batalkan tanda dibayar: VJ ' + g.vj + ' (' + g.gaji + ')');
+  if (hasil) catatLog_(user.username, p.dibayar ? 'bayar_gaji_vj' : 'batal_bayar_gaji_vj', 'gaji_vj', hasil.id, hasil.teks);
   return { ok: true };
 }
 

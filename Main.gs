@@ -54,8 +54,7 @@ function rute_() {
   artisHapus:     { fn: aksiArtisHapus_, roles: ['admin', 'editor_orkes'] },
   bookingSimpan:  { fn: aksiBookingSimpan_, roles: ['admin', 'editor_orkes'] },
 
-  tagihanList:    { fn: aksiTagihanList_, roles: EDITOR },
-  rekap:          { fn: aksiRekap_, roles: EDITOR },
+  kwitansiList:   { fn: aksiKwitansiList_, roles: EDITOR },
   tagihan:        { fn: aksiTagihan_, roles: EDITOR },
   invoiceBuat:    { fn: aksiInvoiceBuat_, roles: EDITOR },
   bayarSimpan:    { fn: aksiBayarSimpan_, roles: EDITOR },
@@ -67,12 +66,10 @@ function rute_() {
 
   gajiList:       { fn: aksiGajiList_, roles: ['admin', 'vj'] }, // VJ hanya menerima gajinya sendiri
   gajiSimpan:     { fn: aksiGajiSimpan_, roles: ADMIN },
-  gajiBayar:      { fn: aksiGajiBayar_, roles: ADMIN },
-  gajiBatal:      { fn: aksiGajiBatal_, roles: ADMIN },
+  gajiCentang:    { fn: aksiGajiCentang_, roles: ADMIN },
   gajiPilih:      { fn: aksiGajiPilih_, roles: ADMIN },
   vjSimpan:       { fn: aksiVjSimpan_, roles: ADMIN },
 
-  untungList:     { fn: aksiUntungList_, roles: ADMIN },
   biayaList:      { fn: aksiBiayaList_, roles: ADMIN },
   biayaTambah:    { fn: aksiBiayaTambah_, roles: ADMIN },
   biayaHapus:     { fn: aksiBiayaHapus_, roles: ADMIN },

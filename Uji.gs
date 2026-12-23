@@ -46,16 +46,17 @@ function aksiPeriksaSistem_(user) {
         var r = aksiBayarSimpan_(user, { jenis: 'orkes', id: d.orkes, data: { tanggal: b.tanggal, terima_dari: 'Uji', kop: 'pp', untuk: 'pelunasan', jumlah: 600000 } });
         harus(r.event.dibayar === 1000000 && /0002$/.test(r.pembayaran[1].kwitansi_no), 'Hitungan pembayaran salah.');
       });
-      langkah('Tagihan dan rekap bulanan', function () {
-        harus(!aksiTagihanList_(user).events.length, 'Acara lunas masih ditagih.');
-        harus(aksiRekap_(user, { bulan: hariIni_().slice(0, 7) }).pembayaran.length === 2, 'Rekap bulanan salah.');
+      langkah('Menu kwitansi', function () {
+        var l = aksiKwitansiList_(user, { bulan: hariIni_().slice(0, 7) }).acara;
+        harus(l.length === 1 && l[0].event.id === d.orkes && l[0].pembayaran.length === 2, 'Daftar kwitansi salah.');
       });
       langkah('Gaji VJ', function () {
-        aksiGajiSimpan_(user, { id: d.vl, vj: 'Uji', gaji: 250000 });
-        aksiGajiBayar_(user, { ids: [d.vl], tanggal: hariIni_(), total: 250000 });
-        aksiGajiBatal_(user, { id: d.vl });
+        aksiGajiSimpan_(user, { id: d.vl, vj: 'Uji' });
+        aksiGajiCentang_(user, { id: d.vl, dibayar: true });
+        harus(aksiGajiList_(user, { bulan: '' }).acara[0].dibayar_tgl === hariIni_(), 'Tanda sudah dibayar tidak tersimpan.');
+        aksiGajiCentang_(user, { id: d.vl, dibayar: false });
         var g = aksiGajiList_({ role: 'vj', username: 'uji' }, { bulan: '' }), x = aksiGajiList_({ role: 'vj', username: 'lain' }, { bulan: '' });
-        harus(g.acara.length === 1 && !x.acara.length && !x.vj.length, 'Akun VJ melihat gaji yang salah.');
+        harus(g.acara.length === 1 && !g.acara[0].dibayar_tgl && !x.acara.length && !x.vj.length, 'Akun VJ melihat acara yang salah.');
         harus(aksiJadwalList_({ role: 'vj' }, { semua: true }).events.every(function (e) { return e.jenis === 'vl' && e.harga === undefined && e.hp === undefined; }), 'Akun VJ melihat terlalu banyak.');
       });
       langkah('Sound saja, dan pindahan Sewa Alat', function () {
@@ -73,10 +74,9 @@ function aksiPeriksaSistem_(user) {
         aksiBayarHapus_(user, { id: 'BUJI' });
         aksiJadwalHapus_(user, { jenis: 'vl', id: 'JRUJI' });
       });
-      langkah('Biaya dan untung bersih', function () {
+      langkah('Biaya lain', function () {
         var b = aksiBiayaTambah_(user, { jadwal_id: d.orkes, nama: 'Solar', jumlah: 100000 });
-        var a = aksiUntungList_(user, { bulan: hariIni_().slice(0, 7) }).acara;
-        harus(a.length === 1 && a[0].masuk === 1000000 && a[0].keluar === 350000 && a[0].untung === 650000, 'Hitungan untung bersih salah.');
+        harus(aksiBiayaList_(user, { jadwal_id: d.orkes }).biaya.length === 1, 'Biaya tidak tersimpan.');
         aksiBiayaHapus_(user, { id: b.id });
       });
       langkah('Tabel orkes, ongkos, dan booking artis', function () {
@@ -112,7 +112,7 @@ function aksiPeriksaSistem_(user) {
         aksiNotaFotoHapus_(user, { jenis: 'orkes', id: d.orkes, indeks: 0 });
       });
       langkah('Menghapus jadwal', function () {
-        aksiGajiSimpan_(user, { id: d.vl, vj: '', gaji: 0 });
+        aksiGajiSimpan_(user, { id: d.vl, vj: '' });
         bacaTabel_('pembayaran').map(function (b) { return b.id; }).forEach(function (id) { aksiBayarHapus_(user, { id: id }); });
         aksiJadwalHapus_(user, { jenis: 'orkes', id: d.orkes });
         harus(!semuaJadwal_().length, 'Jadwal tidak terhapus semua.');
