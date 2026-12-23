@@ -31,11 +31,11 @@ function belumLunas_(user, jadwal, bayar) {
 }
 
 /** Pengingat di halaman utama: acara hari ini, acara besok, dan jumlah tagihan (kru tidak menerima tagihan). */
-function ringkasan_(user, jadwal, alatMap, bayar) {
+function ringkasan_(user, jadwal, bayar) {
   var ini = hariIni_(), besok = besok_(ini);
   function pada(tgl) {
     return jadwal.filter(function (r) { return r.status !== 'batal' && r.tanggal_mulai <= tgl && r.tanggal_selesai >= tgl; })
-      .sort(urutWaktu_).map(function (r) { return keEvent_(r, user, alatMap, bayar); });
+      .sort(urutWaktu_).map(function (r) { return keEvent_(r, user, bayar); });
   }
   var hasil = { hariIni: pada(ini), besok: pada(besok) };
   if (user.role !== 'crew') {
@@ -52,10 +52,10 @@ function ringkasan_(user, jadwal, alatMap, bayar) {
 
 /** Semua jadwal yang belum lunas, termasuk yang acaranya sudah lewat. */
 function aksiTagihanList(user) {
-  var am = petaAlat_(), bm = petaBayar_(), semua = semuaJadwal_();
+  var bm = petaBayar_(), semua = semuaJadwal_();
   return {
     hariIni: hariIni_(),
-    events: belumLunas_(user, semua, bm).map(function (r) { return keEvent_(r, user, am, bm); }),
+    events: belumLunas_(user, semua, bm).map(function (r) { return keEvent_(r, user, bm); }),
     // Jadwal yang menempel ke orkes tidak dihitung: harganya sering sudah masuk harga orkes
     tanpaHarga: semua.filter(function (r) { return !JENIS[r._jenis].biaya && bisaEdit_(user, r._jenis) && r.status !== 'batal' && !r.harga && !r.sumber; }).length
   };

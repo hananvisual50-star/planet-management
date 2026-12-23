@@ -1,15 +1,12 @@
 /**
  * Jadwal.gs — validasi input, izin per peran, kalender, simpan/hapus jadwal,
- * cek bentrok, dan daftar alat + ketersediaan.
+ * dan cek bentrok.
  */
 
 // --- Izin ------------------------------------------------------------------
 
 function bisaEdit_(user, jenis) {
   return user.role === 'admin' || user.role === JENIS[jenis].role;
-}
-function bisaAlat_(user) {
-  return user.role === 'admin' || user.role === 'editor_vl';
 }
 function wajibEdit_(user, jenis) {
   if (!bisaEdit_(user, jenis)) throw new AppError('Akun Anda tidak boleh mengubah jenis jadwal ini.');
@@ -107,21 +104,6 @@ function bersihkanJadwal_(jenis, d) {
   });
   if (crewOk.length > 20) throw new AppError('Kru maksimal 20 orang.');
 
-  var alatOk = [];
-  if (meta.pakai_alat && Array.isArray(d.alat)) {
-    if (d.alat.length > 60) throw new AppError('Terlalu banyak jenis alat.');
-    var peta = {};
-    bacaTabel('alat').forEach(function (a) { peta[a.id] = a; });
-    var dipakai = {};
-    d.alat.forEach(function (x) {
-      var id = String(x && x.id || '');
-      if (!peta[id]) throw new AppError('Alat tidak ditemukan di daftar.');
-      if (dipakai[id]) throw new AppError('Alat "' + peta[id].nama + '" terdaftar dua kali.');
-      dipakai[id] = 1;
-      alatOk.push({ id: id, qty: angka_(x.qty, 'Jumlah alat', 1, 9999) });
-    });
-  }
-
   var status = String(d.status || 'pasti');
   if (JADWAL_STATUS.indexOf(status) < 0) throw new AppError('Status tidak valid.');
   var waktu = String(d.waktu || '');
@@ -129,13 +111,16 @@ function bersihkanJadwal_(jenis, d) {
   var peran = jenis === 'talent' ? String(d.peran || 'Artis') : '';
   if (peran && PERAN_ARTIS.indexOf(peran) < 0) throw new AppError('Pilih Artis atau MC.');
 
+  var teknis = jenis === 'vl' ? bersihkanKebutuhan_(d.teknis) : {};
+  if (jenis === 'vl' && !LAYANAN.some(function (l) { return teknis[l[0]]; })) throw new AppError('Centang dulu yang dipakai: Videotron, Lighting, atau Sound.');
+
   return {
     tanggal_mulai: mulai,
     tanggal_selesai: selesai,
     judul: teks_(d.judul, 'Nama acara', 120, true),
     waktu: waktu,
     link_peta: link_(d.link_peta),
-    teknis: jenis === 'vl' ? bersihkanKebutuhan_(d.teknis) : {},
+    teknis: teknis,
     peran: peran,
     klien: teks_(d.klien, 'Nama pemesan', 80, false),
     hp: hp_(d.hp),
@@ -144,11 +129,56 @@ function bersihkanJadwal_(jenis, d) {
     jam_selesai: jam_(d.jam_selesai, 'Jam selesai'),
     detail: teks_(d.detail, meta.detail_label, 150, meta.detail_wajib),
     crew: crewOk,
-    alat: alatOk,
     harga: angka_(d.harga, 'Harga', 0, 100000000000),
     catatan: teks_(d.catatan, 'Catatan', 500, false),
     status: status
   };
+}
+
+// --- Videotron, Lighting, Sound (jenis vl) ----------------------------------
+// Satu jadwal boleh memakai satu atau beberapa layanan; ditandai di kolom teknis.
+
+function namaLayanan_(t) {
+  var l = LAYANAN.filter(function (x) { return t[x[0]]; }).map(function (x) { return x[1]; });
+  return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' & $1') : 'Videotron'; // jadwal lama yang belum dicentang
+}
+
+function soundSaja_(t) { return !!t.sound && !t.videotron && !t.lighting; }
+
+/** Sound punya tim sendiri: sound saja tidak dianggap bentrok dengan acara yang tidak memakai sound. */
+function samaLayanan_(a, b) {
+  return !(soundSaja_(a) && !b.sound || soundSaja_(b) && !a.sound);
+}
+
+/**
+ * Jenis "Sewa Alat" sudah dihapus dari web. Isinya disalin ke jadwal_vl dengan id yang sama, jadi pembayaran, biaya,
+ * dan fotonya tetap terhubung. Layanan ditebak dari tulisannya. Baris aslinya tidak dihapus, hanya ditandai di kolom
+ * sumber supaya tidak disalin dua kali. Dipanggil setupAwal, juga saat salinan lama dikembalikan.
+ */
+function pindahkanSewa_() {
+  var alat = {}, pindah = {};
+  var sewa = bacaTabel('rental_jadwal').filter(function (r) { return r.id && r.sumber !== 'dipindah'; });
+  if (!sewa.length) return;
+  bacaTabel('alat').forEach(function (a) { alat[a.id] = a; });
+  sewa.forEach(function (r) {
+    var daftar = parseJson_(r.alat, []).filter(function (x) { return alat[x.id]; });
+    var teks = [r.judul, r.detail, r.catatan].concat(daftar.map(function (x) { return alat[x.id].nama + ' ' + alat[x.id].kategori; })).join(' ').toLowerCase();
+    var t = bersihkanKebutuhan_({
+      videotron: /videotron|\bled\b/.test(teks), lighting: /lighting|lampu|beam|par ?led|moving|strobo|fresnel/.test(teks), sound: /sound|audio|speaker|mixer/.test(teks)
+    });
+    var isiAlat = daftar.map(function (x) { return alat[x.id].nama + ' ' + x.qty; }).join(', ');
+    var baru = {};
+    KOLOM_JADWAL.forEach(function (k) { baru[k] = r[k]; });
+    baru.teknis = JSON.stringify(t);
+    baru.catatan = [r.catatan, isiAlat ? 'Alat: ' + isiAlat : ''].filter(Boolean).join('. ').slice(0, 500);
+    baru.sumber = '';
+    if (!cariId('jadwal_vl', 'id', r.id)) tambahBaris('jadwal_vl', baru);
+    pindah[r.id] = 1;
+  });
+  bacaTabel('pembayaran').forEach(function (b) {
+    if (pindah[b.jadwal_id] && b.jenis === 'rental') { b.jenis = 'vl'; ubahBaris('pembayaran', b._baris, b); }
+  });
+  sewa.forEach(function (r) { r.sumber = 'dipindah'; ubahBaris('rental_jadwal', r._baris, r); });
 }
 
 // --- Baca & susun data -----------------------------------------------------
@@ -161,21 +191,12 @@ function semuaJadwal_() {
   return out;
 }
 
-function petaAlat_() {
-  var p = {};
-  bacaTabel('alat').forEach(function (a) { p[a.id] = a; });
-  return p;
-}
-
 /** Bentuk objek acara yang dikirim ke frontend. Crew tidak melihat harga dan nomor WhatsApp pemesan. */
-function keEvent_(r, user, alatMap, bayarMap) {
-  var alat = parseJson_(r.alat, []).map(function (x) {
-    return { id: x.id, qty: x.qty, nama: alatMap[x.id] ? alatMap[x.id].nama : '(alat dihapus)' };
-  });
+function keEvent_(r, user, bayarMap) {
   var ev = {
     id: r.id, jenis: r._jenis, tanggal_mulai: r.tanggal_mulai, tanggal_selesai: r.tanggal_selesai,
     judul: r.judul, klien: r.klien, lokasi: r.lokasi, jam_mulai: r.jam_mulai, jam_selesai: r.jam_selesai,
-    detail: r.detail, crew: crewArr_(r.crew), alat: alat, catatan: r.catatan, status: r.status,
+    detail: r.detail, crew: crewArr_(r.crew), catatan: r.catatan, status: r.status,
     fotoCount: parseJson_(r.nota_foto, []).length, dibuat_oleh: r.dibuat_oleh,
     waktu: r.waktu, link_peta: r.link_peta, teknis: parseJson_(r.teknis, {}), sumber: r.sumber, peran: r.peran
   };
@@ -199,11 +220,11 @@ function ambilJadwal_(jenis, id) {
 /** Acara yang beririsan dengan bulan "YYYY-MM". */
 function aksiKalender(user, p) {
   var bulan = cekPeriode_(p.bulan);
-  var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
+  var bm = user.role === 'crew' ? {} : petaBayar_();
   var semua = semuaJadwal_();
-  var hasil = semua.filter(function (r) { return lewatPeriode_(r, bulan); }).map(function (r) { return keEvent_(r, user, am, bm); });
+  var hasil = semua.filter(function (r) { return lewatPeriode_(r, bulan); }).map(function (r) { return keEvent_(r, user, bm); });
   hasil.sort(urutWaktu_);
-  return { events: hasil, ringkas: ringkasan_(user, semua, am, bm) };
+  return { events: hasil, ringkas: ringkasan_(user, semua, bm) };
 }
 
 function urutWaktu_(a, b) {
@@ -214,13 +235,13 @@ function urutWaktu_(a, b) {
 function aksiJadwalList(user, p) {
   var ini = Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd');
   var jenis = p.jenis ? cekJenis_(p.jenis) : '';
-  var am = petaAlat_(), bm = user.role === 'crew' ? {} : petaBayar_();
+  var bm = user.role === 'crew' ? {} : petaBayar_();
   var hasil = semuaJadwal_().filter(function (r) {
     return (!jenis || r._jenis === jenis) && (p.semua === true || (p.lewat === true ? r.tanggal_selesai < ini : r.tanggal_selesai >= ini));
   });
   hasil.sort(urutWaktu_);
   if (p.lewat === true && p.semua !== true) hasil.reverse();
-  return { events: (p.semua === true ? hasil.slice(-400) : hasil.slice(0, 400)).map(function (r) { return keEvent_(r, user, am, bm); }), total: hasil.length };
+  return { events: (p.semua === true ? hasil.slice(-400) : hasil.slice(0, 400)).map(function (r) { return keEvent_(r, user, bm); }), total: hasil.length };
 }
 
 /** Isian yang pernah dipakai, untuk pilihan otomatis di form. */
@@ -266,24 +287,22 @@ function tanggalIrisan_(a, b) {
 }
 
 /**
- * Cari bentrok untuk jadwal baru/yang diedit: acara sejenis di waktu sama, pemain, kru, artis, dan alat melebihi stok.
+ * Cari bentrok untuk jadwal baru/yang diedit: acara sejenis di waktu sama, pemain, kru, dan artis.
  * Hanya pemberitahuan; pengguna boleh tetap menyimpan. Jadwal berstatus "batal" diabaikan.
  * cekAcara = false: tidak memberi tahu soal acara sejenis (tanggal & waktu tidak berubah).
  */
 function cariBentrok_(jenis, baru, idAbaikan, cekAcara) {
   var peringatan = [];
   if (baru.status === 'batal') return peringatan;
-  var am = petaAlat_();
   var crewBaru = {};
   baru.crew.forEach(function (c) { crewBaru[c.toLowerCase()] = c; });
-  var pakaiLain = {}; // id alat → jumlah yang sudah dipakai jadwal lain pada waktu yang sama
 
   semuaJadwal_().forEach(function (r) {
     if (r.status === 'batal' || r.id === idAbaikan) return;
     if (!tanggalIrisan_(baru, r) || !jamBertabrakan_(baru, r)) return;
     var ket = '"' + r.judul + '" (' + JENIS[r._jenis].label + ', ' + tglIndo_(r.tanggal_mulai) + (r.waktu ? ' ' + r.waktu.toLowerCase() : '') + ')';
 
-    if (cekAcara && jenis === r._jenis && (jenis === 'orkes' || jenis === 'vl')) {
+    if (cekAcara && jenis === r._jenis && (jenis === 'orkes' || jenis === 'vl' && samaLayanan_(baru.teknis, parseJson_(r.teknis, {})))) {
       peringatan.push({ tipe: 'acara', pesan: 'Sudah ada jadwal di waktu yang sama: ' + ket + '.' });
     }
     if (jenis === 'orkes' && r._jenis === 'orkes') {
@@ -298,18 +317,8 @@ function cariBentrok_(jenis, baru, idAbaikan, cekAcara) {
     if (jenis === 'talent' && r._jenis === 'talent' && baru.detail && r.detail.toLowerCase() === baru.detail.toLowerCase()) {
       peringatan.push({ tipe: 'talent', pesan: baru.detail + ' sudah dipesan di ' + ket + '.' });
     }
-    parseJson_(r.alat, []).forEach(function (x) { pakaiLain[x.id] = (pakaiLain[x.id] || 0) + x.qty; });
   });
 
-  baru.alat.forEach(function (x) {
-    var a = am[x.id];
-    if (!a) return;
-    if (a.status !== 'baik') peringatan.push({ tipe: 'alat', pesan: 'Alat ' + a.nama + ' berstatus "' + a.status + '".' });
-    var total = (pakaiLain[x.id] || 0) + x.qty;
-    if (total > a.jumlah) {
-      peringatan.push({ tipe: 'alat', pesan: 'Alat ' + a.nama + ': stok ' + a.jumlah + ', sudah dipakai jadwal lain ' + (pakaiLain[x.id] || 0) + ', Anda butuh ' + x.qty + '.' });
-    }
-  });
   return peringatan;
 }
 
@@ -334,8 +343,7 @@ function ikutOrkes_(r, o) {
 }
 
 function judulVl_(o, t) {
-  var isi = t.videotron && t.lighting ? 'Videotron & Lighting' : t.lighting ? 'Lighting' : 'Videotron';
-  return (isi + ': ' + o.judul).slice(0, 120);
+  return (namaLayanan_(t) + ': ' + o.judul).slice(0, 120);
 }
 
 /** Jadwal yang menempel ke orkes, terurut dari baris terbawah supaya aman dihapus berurutan. */
@@ -377,7 +385,7 @@ function bentrokArtisIkut_(o) {
   var hasil = [];
   anakOrkes_('talent', o.id).forEach(function (r) {
     if (r.status === 'batal') return;
-    hasil = hasil.concat(cariBentrok_('talent', ikutOrkes_({ status: 'pasti', crew: [], alat: [], teknis: {}, detail: r.detail }, o), r.id, false));
+    hasil = hasil.concat(cariBentrok_('talent', ikutOrkes_({ status: 'pasti', crew: [], teknis: {}, detail: r.detail }, o), r.id, false));
   });
   return hasil;
 }
@@ -398,7 +406,7 @@ function aksiPembagianSimpan(user, p) {
     var lama = parseJson_(o.teknis, {});
     var berubah = {}; // hanya nama yang baru diganti yang diperiksa bentroknya
     Object.keys(TUGAS_BENTROK).forEach(function (k) { if (!samaNama_(lama[k], tugas[k])) berubah[k] = tugas[k]; });
-    var bentrok = Object.keys(berubah).length ? cariBentrok_('orkes', ikutOrkes_({ status: o.status, crew: [], alat: [], teknis: berubah, detail: '' }, o), o.id, false) : [];
+    var bentrok = Object.keys(berubah).length ? cariBentrok_('orkes', ikutOrkes_({ status: o.status, crew: [], teknis: berubah, detail: '' }, o), o.id, false) : [];
     if (bentrok.length && p.paksa !== true) return { tersimpan: false, bentrok: bentrok };
 
     var adaLed = terisi_(tugas.led), adaLampu = terisi_(tugas.lighting), anak = anakOrkes_('vl', o.id);
@@ -475,7 +483,7 @@ function aksiJadwalSimpan(user, p) {
       tanggal_mulai: bersih.tanggal_mulai, tanggal_selesai: bersih.tanggal_selesai,
       judul: bersih.judul, klien: bersih.klien, lokasi: bersih.lokasi,
       jam_mulai: bersih.jam_mulai, jam_selesai: bersih.jam_selesai, detail: bersih.detail,
-      crew: bersih.crew.join(', '), alat: JSON.stringify(bersih.alat),
+      crew: bersih.crew.join(', '), alat: lama ? lama.alat : '[]',
       harga: bersih.harga, catatan: bersih.catatan,
       nota_no: lama ? lama.nota_no : '', nota_foto: lama ? lama.nota_foto : '[]',
       status: bersih.status,
@@ -518,68 +526,5 @@ function aksiJadwalHapus(user, p) {
     });
     catatLog(user.username, 'hapus_jadwal', JENIS[x._jenis].sheet, x.id, 'Hapus ' + JENIS[x._jenis].label + ': ' + x.judul + ' (' + tglIndo_(x.tanggal_mulai) + ')' + (x.nota_no ? ', invoice ' + x.nota_no : ''));
   });
-  return { ok: true };
-}
-
-// --- Alat & ketersediaan ---------------------------------------------------
-
-/** Daftar alat + berapa yang terpakai pada tanggal tertentu (default hari ini). */
-function aksiAlatList(user, p) {
-  var tgl = tanggal_(p.tanggal, 'Tanggal', false) || Utilities.formatDate(new Date(), APP.TZ, 'yyyy-MM-dd');
-  var pakai = {}, siapa = {};
-  var pseudo = { tanggal_mulai: tgl, tanggal_selesai: tgl };
-  semuaJadwal_().forEach(function (r) {
-    if (r.status === 'batal' || !tanggalIrisan_(pseudo, r)) return;
-    parseJson_(r.alat, []).forEach(function (x) {
-      pakai[x.id] = (pakai[x.id] || 0) + x.qty;
-      (siapa[x.id] = siapa[x.id] || []).push(r.judul + ' ×' + x.qty);
-    });
-  });
-  var daftar = bacaTabel('alat').map(function (a) {
-    var terpakai = pakai[a.id] || 0;
-    return {
-      id: a.id, nama: a.nama, kategori: a.kategori, jumlah: a.jumlah, satuan: a.satuan, status: a.status,
-      catatan: a.catatan, terpakai: terpakai, sisa: a.status === 'baik' ? Math.max(0, a.jumlah - terpakai) : 0,
-      dipakaiUntuk: siapa[a.id] || []
-    };
-  });
-  daftar.sort(function (a, b) { return (a.kategori + a.nama).localeCompare(b.kategori + b.nama); });
-  return { tanggal: tgl, alat: daftar };
-}
-
-function aksiAlatSimpan(user, p) {
-  var status = String(p.status || 'baik');
-  if (['baik', 'rusak', 'servis'].indexOf(status) < 0) throw new AppError('Status alat tidak valid.');
-  var data = {
-    nama: teks_(p.nama, 'Nama alat', 80, true),
-    kategori: teks_(p.kategori, 'Kategori', 40, false),
-    jumlah: angka_(p.jumlah, 'Jumlah', 0, 100000),
-    satuan: teks_(p.satuan, 'Satuan', 20, false) || 'unit',
-    status: status,
-    catatan: teks_(p.catatan, 'Catatan', 200, false)
-  };
-  var id = denganKunci(function () {
-    var lama = p.id ? cariId('alat', 'id', String(p.id)) : null;
-    if (p.id && !lama) throw new AppError('Alat tidak ditemukan.');
-    data.id = lama ? lama.id : idBaru('A');
-    if (lama) ubahBaris('alat', lama._baris, data); else tambahBaris('alat', data);
-    return data.id;
-  });
-  catatLog(user.username, p.id ? 'ubah_alat' : 'tambah_alat', 'alat', id, data.nama + ' (stok ' + data.jumlah + ', ' + data.status + ')');
-  return { id: id };
-}
-
-function aksiAlatHapus(user, p) {
-  var nama = denganKunci(function () {
-    var a = cariId('alat', 'id', String(p.id || ''));
-    if (!a) throw new AppError('Alat tidak ditemukan.');
-    var terpakai = semuaJadwal_().some(function (r) {
-      return parseJson_(r.alat, []).some(function (x) { return x.id === a.id; });
-    });
-    if (terpakai) throw new AppError('Alat masih tercatat di jadwal. Ubah status menjadi "rusak" atau stok 0 saja, jangan dihapus.');
-    hapusBaris('alat', a._baris);
-    return a.nama;
-  });
-  catatLog(user.username, 'hapus_alat', 'alat', String(p.id), nama);
   return { ok: true };
 }

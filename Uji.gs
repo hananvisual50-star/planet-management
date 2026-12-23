@@ -55,6 +55,21 @@ function aksiPeriksaSistem(user) {
         aksiGajiBayar(user, { ids: [d.vl], tanggal: hariIni_(), total: 250000 });
         aksiGajiBatal(user, { id: d.vl });
       });
+      langkah('Sound saja, dan pindahan Sewa Alat', function () {
+        var tgl = hariIni_(), s = aksiJadwalSimpan(user, { jenis: 'vl', paksa: true, data: { judul: 'Uji sound', tanggal_mulai: tgl, harga: 500000, teknis: { sound: true } } }).id;
+        var b = aksiBayarSimpan(user, { jenis: 'vl', id: s, data: { tanggal: tgl, terima_dari: 'Uji', untuk: 'dp', jumlah: 100000 } });
+        harus(b.event.dibayar === 100000 && !b.pembayaran[0].kwitansi_no, 'Uang masuk sound salah.');
+        aksiBayarHapus(user, { id: b.baru });
+        aksiJadwalHapus(user, { jenis: 'vl', id: s });
+        tambahBaris('rental_jadwal', { id: 'JRUJI', tanggal_mulai: tgl, tanggal_selesai: tgl, judul: 'Sewa lighting', harga: 1000, alat: '[]', nota_foto: '[]', status: 'pasti' });
+        tambahBaris('pembayaran', { id: 'BUJI', jenis: 'rental', jadwal_id: 'JRUJI', tanggal: tgl, jumlah: 1000, untuk: 'dp', kop: 'pp' });
+        pindahkanSewa_(); pindahkanSewa_();
+        var v = bacaTabel('jadwal_vl').filter(function (r) { return r.id === 'JRUJI'; });
+        harus(v.length === 1 && v[0].harga === 1000 && parseJson_(v[0].teknis, {}).lighting === true, 'Sewa Alat tidak pindah dengan benar.');
+        harus(jadwal('vl', 'JRUJI').event.dibayar === 1000, 'Pembayaran Sewa Alat tidak ikut pindah.');
+        aksiBayarHapus(user, { id: 'BUJI' });
+        aksiJadwalHapus(user, { jenis: 'vl', id: 'JRUJI' });
+      });
       langkah('Biaya dan untung bersih', function () {
         var b = aksiBiayaTambah(user, { jadwal_id: d.orkes, nama: 'Solar', jumlah: 100000 });
         var a = aksiUntungList(user, { bulan: hariIni_().slice(0, 7) }).acara;

@@ -141,9 +141,9 @@ function aksiMe(user) {
   var jenis = {};
   Object.keys(JENIS).forEach(function (j) {
     var m = JENIS[j];
-    jenis[j] = { label: m.label, warna: m.warna, detail_label: m.detail_label, detail_wajib: m.detail_wajib, pakai_alat: m.pakai_alat, biaya: !!m.biaya };
+    jenis[j] = { label: m.label, warna: m.warna, detail_label: m.detail_label, detail_wajib: m.detail_wajib, biaya: !!m.biaya };
   });
-  return { user: publik_(cariId('users', 'id', user.id)), config: bacaConfig(), jenis: jenis, edit: edit, bisaAlat: bisaAlat_(user) };
+  return { user: publik_(cariId('users', 'id', user.id)), config: bacaConfig(), jenis: jenis, edit: edit };
 }
 
 function aksiGantiPassword(user, p) {

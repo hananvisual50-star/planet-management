@@ -1,7 +1,7 @@
 {
   "name": "Planet Production",
   "short_name": "Planet",
-  "description": "Jadwal, alat, invoice, dan kwitansi Planet Production",
+  "description": "Jadwal, invoice, dan kwitansi Planet Production",
   "lang": "id",
   "id": "./",
   "start_url": "./",

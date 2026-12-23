@@ -110,7 +110,10 @@ function periksaSalinan_(id) {
   ['users', 'jadwal_orkes', 'jadwal_vl', 'rental_jadwal', 'booking_talent', 'app_config'].forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (!sh || String(sh.getRange(1, 1, 1, 1).getValues()[0][0]) !== SCHEMA[n][0]) throw new AppError('Salinan ini tidak lengkap. Pilih tanggal lain.');
-    if (SCHEMA[n] === KOLOM_JADWAL) jadwal += Math.max(0, sh.getLastRow() - 1);
+    // Sewa Alat yang sudah disalin ke jadwal_vl tidak dihitung dua kali
+    var isi = Math.max(0, sh.getLastRow() - 1), k = SCHEMA[n].indexOf('sumber') + 1;
+    if (n === 'rental_jadwal' && isi && sh.getLastColumn() >= k) isi = sh.getRange(2, k, isi, 1).getValues().filter(function (b) { return b[0] !== 'dipindah'; }).length;
+    if (SCHEMA[n] === KOLOM_JADWAL) jadwal += isi;
   });
   var b = ss.getSheetByName('pembayaran');
   if (b) bayar = Math.max(0, b.getLastRow() - 1);

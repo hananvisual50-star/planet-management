@@ -48,26 +48,23 @@ function seed(c) {
       var salt = buatSalt_();
       tambahBaris('users', { id: idBaru('U'), username: u[0], nama: u[1], role: u[2], salt: salt, hash: hashPassword_('${PW_TES}', salt), wajib_ganti: 0, aktif: 1, cabut_ms: 0, dibuat: sekarang_(), login_terakhir: '' });
     });
-    [['Par LED 54', 'Lighting', 20], ['Moving Head', 'Lighting', 8], ['Speaker Line Array', 'Sound', 6], ['Mixer Digital', 'Sound', 2],
-     ['Panel LED P3 (kabinet)', 'Videotron', 40], ['Truss 3m', 'Rigging', 12], ['Kamera Cinema', 'Shooting', 2]].forEach(function (a) {
-      tambahBaris('alat', { id: idBaru('A'), nama: a[0], kategori: a[1], jumlah: a[2], satuan: 'unit', status: 'baik', catatan: '' });
-    });
   `);
   // Contoh jadwal di bulan berjalan (termasuk satu bentrok crew "Budi" supaya peringatan bisa dicoba)
   run(`
     var now = new Date(), y = now.getFullYear(), m = ('0' + (now.getMonth() + 1)).slice(-2);
     function t(d) { return y + '-' + m + '-' + ('0' + d).slice(-2); }
-    var alat = {}; bacaTabel('alat').forEach(function (a) { alat[a.nama] = a.id; });
-    function j(jenis, d1, d2, judul, klien, lokasi, jm, js, detail, crew, al, harga) {
+    function j(jenis, d1, d2, judul, klien, lokasi, jm, js, detail, crew, harga, teknis) {
       tambahBaris(JENIS[jenis].sheet, { id: idBaru(JENIS[jenis].prefix), tanggal_mulai: t(d1), tanggal_selesai: t(d2), judul: judul, klien: klien, lokasi: lokasi,
-        jam_mulai: jm, jam_selesai: js, detail: detail, crew: crew, alat: JSON.stringify(al), harga: harga, catatan: '', nota_no: '', nota_foto: '[]',
-        status: 'pasti', dibuat_oleh: 'admin', dibuat: sekarang_(), diubah: sekarang_(), waktu: jm ? (jm < '12' ? 'PAGI' : jm < '18' ? 'SIANG' : 'MALAM') : 'SIANG', link_peta: '', teknis: '{}', sumber: '', peran: jenis === 'talent' ? 'MC' : '' });
+        jam_mulai: jm, jam_selesai: js, detail: detail, crew: crew, alat: '[]', harga: harga, catatan: '', nota_no: '', nota_foto: '[]',
+        status: 'pasti', dibuat_oleh: 'admin', dibuat: sekarang_(), diubah: sekarang_(), waktu: jm ? (jm < '12' ? 'PAGI' : jm < '18' ? 'SIANG' : 'MALAM') : 'SIANG', link_peta: '', teknis: JSON.stringify(teknis), sumber: '', peran: jenis === 'talent' ? 'MC' : '' });
     }
-    j('orkes', 5, 5, 'Orkes Pernikahan Sari', 'Ibu Sari', 'Gedung Serbaguna', '19:00', '23:00', 'Paket 8 pemain', 'Budi, Andi', [{ id: alat['Speaker Line Array'], qty: 4 }], 3500000);
-    j('vl', 12, 13, 'Videotron Konser Kampus', 'BEM Universitas', 'Lapangan Utama', '08:00', '22:00', 'LED P3 6x3 m', 'Budi, Citra', [{ id: alat['Panel LED P3 (kabinet)'], qty: 36 }], 12000000);
-    j('rental', 12, 12, 'Sewa Lighting Gathering', 'PT Maju', 'Hotel Melati', '', '', 'Paket lighting', 'Dedi', [{ id: alat['Par LED 54'], qty: 16 }, { id: alat['Moving Head'], qty: 4 }], 2500000);
-    j('talent', 18, 18, 'Booking MC Wisuda', 'SMK Nusantara', 'Aula SMK', '09:00', '12:00', 'MC Rani', '', [], 1500000);
-    j('orkes', 25, 25, 'Orkes Ulang Tahun', 'Pak Joko', 'Rumah Pak Joko', '14:00', '17:00', 'Paket 5 pemain', 'Andi', [], 2000000);
+    j('orkes', 5, 5, 'Orkes Pernikahan Sari', 'Ibu Sari', 'Gedung Serbaguna', '19:00', '23:00', 'Paket 8 pemain', 'Budi, Andi', 3500000, {});
+    j('vl', 12, 13, 'Videotron Konser Kampus', 'BEM Universitas', 'Lapangan Utama', '08:00', '22:00', 'LED P3 6x3 m', 'Budi, Citra', 12000000, { videotron: true, ukuran: '6x3 m' });
+    j('vl', 12, 12, 'Lighting Gathering', 'PT Maju', 'Hotel Melati', '', '', 'Paket lighting', 'Dedi', 2500000, { lighting: true });
+    j('vl', 20, 20, 'Sound Pengajian Akbar', 'Pak Hadi', 'Masjid Raya', '19:00', '23:00', '', 'Rudi', 3000000, { sound: true, ket_sound: '4 set' });
+    j('vl', 22, 22, 'Konser Tahun Baru', 'Karang Taruna', 'Lapangan Desa', '19:00', '23:00', '', 'Dedi', 15000000, { videotron: true, lighting: true, sound: true });
+    j('talent', 18, 18, 'Booking MC Wisuda', 'SMK Nusantara', 'Aula SMK', '09:00', '12:00', 'MC Rani', '', 1500000, {});
+    j('orkes', 25, 25, 'Orkes Ulang Tahun', 'Pak Joko', 'Rumah Pak Joko', '14:00', '17:00', 'Paket 5 pemain', 'Andi', 2000000, {});
   `);
 }
 

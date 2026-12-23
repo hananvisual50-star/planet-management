@@ -20,7 +20,7 @@ var APP = {
   MAKS_FOTO: 5,                    // foto nota per booking
   MAKS_FOTO_BYTE: 2 * 1024 * 1024, // 2 MB per foto
   BACKUP_SIMPAN: 30,               // jumlah backup terakhir yang disimpan
-  SKEMA: 7,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
+  SKEMA: 8,                        // naikkan setiap menambah tab/kolom di SCHEMA (kolom baru dilengkapi otomatis)
   LOG_MAKS_BARIS: 5000             // log lama dipangkas saat backup harian
 };
 
@@ -34,10 +34,12 @@ var WAKTU = { PAGI: ['08:00', '12:00'], SIANG: ['13:00', '17:00'], MALAM: ['19:0
 var LABEL_TUGAS = { pemain: 'Pemain', panggung: 'Rigging', sound: 'Sound', lighting: 'Lighting', pagar: 'Pagar', drum: 'Drum', shooting: 'Shooting', led: 'LED' };
 var TUGAS = ['pemain', 'panggung', 'sound', 'lighting', 'pagar', 'drum', 'shooting', 'led'];
 
-/** Isian kebutuhan Videotron & Lighting (kolom "teknis" jadwal vl). ya = pilihan ya/tidak, teks = isian bebas. */
+/** Layanan di jadwal vl: kode di kolom teknis dan namanya. */
+var LAYANAN = [['videotron', 'Videotron'], ['lighting', 'Lighting'], ['sound', 'Sound']];
+/** Isian kebutuhan jadwal vl (kolom "teknis"). ya = pilihan ya/tidak, teks = isian bebas. */
 var KEBUTUHAN = {
-  ya: ['videotron', 'lighting', 'genset', 'rigging'],
-  teks: ['ukuran', 'ket_lighting', 'ket_rigging', 'beam', 'parled', 'strobo', 'walwasher', 'fresnel', 'minibrute', 'hazer']
+  ya: ['videotron', 'lighting', 'sound', 'genset', 'rigging'],
+  teks: ['ukuran', 'ket_lighting', 'ket_sound', 'ket_rigging', 'beam', 'parled', 'strobo', 'walwasher', 'fresnel', 'minibrute', 'hazer']
 };
 
 var PERAN_ARTIS = ['Artis', 'MC'];
@@ -50,10 +52,9 @@ var UNTUK_BAYAR = ['dp', 'pelunasan', 'lainnya'];
  * role = peran editor yang boleh mengelola jenis ini (admin selalu boleh).
  */
 var JENIS = {
-  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Paket / keterangan', detail_wajib: false, pakai_alat: true },
-  vl:     { sheet: 'jadwal_vl',      label: 'Videotron & Lighting', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
-  rental: { sheet: 'rental_jadwal',  label: 'Sewa Alat',      warna: '#15803d', role: 'editor_vl',    prefix: 'JR', detail_label: 'Keterangan', detail_wajib: false, pakai_alat: true },
-  talent: { sheet: 'booking_talent', label: 'Artis & MC', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama artis / MC', detail_wajib: true, pakai_alat: false, biaya: true }
+  orkes:  { sheet: 'jadwal_orkes',   label: 'Orkes',          warna: '#be185d', role: 'editor_orkes', prefix: 'JO', detail_label: 'Paket / keterangan', detail_wajib: false },
+  vl:     { sheet: 'jadwal_vl',      label: 'Videotron, Lighting & Sound', warna: '#b45309', role: 'editor_vl',    prefix: 'JV', detail_label: 'Keterangan', detail_wajib: false },
+  talent: { sheet: 'booking_talent', label: 'Artis & MC', warna: '#1d4ed8', role: 'editor_orkes', prefix: 'JT', detail_label: 'Nama artis / MC', detail_wajib: true, biaya: true }
 };
 
 var KOLOM_JADWAL = [
@@ -70,10 +71,11 @@ var KOLOM_JADWAL = [
 var SCHEMA = {
   users: ['id', 'username', 'nama', 'role', 'hash', 'salt', 'wajib_ganti', 'aktif', 'cabut_ms', 'dibuat', 'login_terakhir'],
   sessions: ['token_hash', 'user_id', 'dibuat_ms', 'kadaluarsa_ms'],
+  // tidak dipakai lagi, disimpan supaya data lamanya tidak hilang
   alat: ['id', 'nama', 'kategori', 'jumlah', 'satuan', 'status', 'catatan'],
   jadwal_orkes: KOLOM_JADWAL,
   jadwal_vl: KOLOM_JADWAL,
-  rental_jadwal: KOLOM_JADWAL,
+  rental_jadwal: KOLOM_JADWAL, // tidak dipakai lagi: isinya sudah disalin ke jadwal_vl (pindahkanSewa_)
   booking_talent: KOLOM_JADWAL,
   pembayaran: ['id', 'jenis', 'jadwal_id', 'kwitansi_no', 'tanggal', 'jumlah', 'untuk', 'terima_dari', 'alamat', 'kop', 'keterangan', 'dibuat_oleh', 'dibuat'],
   vj: ['id', 'nama', 'hp', 'luar', 'aktif'],

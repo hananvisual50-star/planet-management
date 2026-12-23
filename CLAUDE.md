@@ -7,7 +7,7 @@ Aplikasi web manajemen jadwal & nota untuk usaha rental peralatan (lighting, sou
 - `Config.gs` konstanta, `SCHEMA` tab Sheets, `JENIS` jadwal, `prop_()` pembaca Script Properties
 - `Data.gs` baca/tulis Sheets, `denganKunci`, `catatLog`, `setupAwal`, `setupOtomatis`
 - `Auth.gs` hash password, login/sesi, kelola akun, `buatAdminPertama`
-- `Jadwal.gs` validasi input, izin, kalender, cek bentrok, daftar alat
+- `Jadwal.gs` validasi input, izin, kalender, cek bentrok, `pindahkanSewa_`
 - `Nota.gs` nomor invoice PP/YYYY/MM/0001, nomor kwitansi KW/YYYY/MM/0001, pembayaran (tab `pembayaran`), foto bukti (Drive)
 - `Keuangan.gs` tagihan belum lunas, rekap bulanan, ringkasan pengingat (ikut dikirim aksi `kalender` sebagai `ringkas`)
 - `Uji.gs` "Periksa sistem": uji semua alur di Google asli memakai Spreadsheet sementara (`_ssCache` dialihkan lalu dikembalikan). Tambahkan langkah di sini kalau menambah fitur
@@ -51,6 +51,8 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 
 ## Aturan usaha
 - Jadwal Videotron & Lighting dan Artis bisa menempel ke orkes (`sumber` = id orkes): tanggal, waktu, alamat selalu ikut orkesnya. Isi LED/lighting di Pembagian -> jadwal vl dibuat otomatis.
+- Kalender hanya untuk jasa sendiri: tombol Videotron, Lighting, Sound, Orkes. Tiga yang pertama satu jenis jadwal (`vl`) dengan satu formulir; layanannya dicentang (`teknis`, minimal satu) dan acara gabungan terhitung di setiap tombolnya. Artis & MC tidak tampil sendiri di kalender.
+- Sewa Alat dan menu Alat sudah dihapus dari web. Tab `alat` dan `rental_jadwal` tetap ada di Sheet (jangan dihapus); isi `rental_jadwal` disalin ke `jadwal_vl` oleh `pindahkanSewa_`.
 - Bentrok hanya pemberitahuan, jadwal tetap boleh disimpan.
 - Jadwal yang punya pembayaran tidak bisa dihapus.
 - Rekap bulanan: uang masuk menurut tanggal bayar; acara, harga, dan sisa menurut tanggal acara. Acara batal tidak ditagih.
@@ -64,8 +66,8 @@ Batas preview: "PDF" hanya salinan HTML; tidak menguji kuota/kecepatan/izin Goog
 - Pilihan bulan (`pilihBulan`, `cekPeriode_`): tombol Bulan / Tahun / Semua di samping kalender, bukan di dalamnya. `YYYY-MM` satu bulan, `YYYY` satu tahun, kosong = semua.
 - Gaji VJ: satu VJ per acara videotron, besarnya bisa beda tiap acara, dibayar per acara atau sekaligus sebulan. Sengaja terpisah dari menu Keuangan dan tidak dikirim bersama data jadwal.
 - Pesan WhatsApp untuk kru (`pesanAcara`) tidak pernah memuat harga; pesan untuk pemesan (`pesanTagihan`, `pesanKwitansi`) boleh.
-- Bentuk kwitansi: lighting atau lighting+videotron = RD Lighting, videotron saja = Planet Videotron, lainnya = Planet Production.
+- Bentuk kwitansi: ada lighting = RD Lighting, videotron tanpa lighting = Planet Videotron, lainnya = Planet Production. Sound saja: tanpa kwitansi dan invoice (nanti memakai kwitansi Planet Top Dangdut sendiri), tetapi uang masuknya tetap dicatat.
 - Teks di layar memakai kata sehari-hari (bukan "login", "backup", "username").
 
 ## Hak peran
-`admin` semua | `editor_orkes` Orkes+Talent | `editor_vl` VL+Sewa Alat+kelola alat | `crew` hanya melihat (tanpa harga).
+`admin` semua | `editor_orkes` Orkes+Talent | `editor_vl` Videotron, Lighting & Sound | `crew` hanya melihat (tanpa harga).
