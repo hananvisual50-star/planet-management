@@ -13,6 +13,8 @@ var TUGAS = [['pemain', 'Pemain'], ['shooting', 'Shooting'], ['panggung', 'Riggi
 var FASILITAS = [['beam', 'Beam'], ['parled', 'Parled'], ['strobo', 'Strobo'], ['walwasher', 'Walwasher'], ['fresnel', 'Fresnel'], ['minibrute', 'Minibrute'], ['hazer', 'Hazer / smoke']];
 /** Isi jadwal vl: kode di teknis, nama, warna, isian keterangannya. Sama urutannya dengan LAYANAN di Config.gs. */
 var LAYANAN = [['videotron', 'Videotron', '#b45309', 'ukuran', 'Ukuran layar, misalnya 6x3 m'], ['lighting', 'Lighting', '#0e7490', 'ket_lighting', 'Keterangan lighting'], ['sound', 'Sound', '#15803d', 'ket_sound', 'Keterangan sound']];
+/** Acara rigging saja: tidak punya tombol di kalender, jadi selalu tampil. */
+var RIGGING = ['rigging', 'Rigging', '#57534e'];
 var KOP = [['rd', 'RD Lighting'], ['pv', 'Planet Videotron'], ['pp', 'Planet Production']];
 var UNTUK = { dp: 'DP', pelunasan: 'Pelunasan', lainnya: 'Pembayaran' };
 var sibuk = 0, memTok = null;
@@ -160,7 +162,7 @@ function biaya(e) { return !!S.jenis[e.jenis].biaya; }
 /** Layanan yang dicentang di jadwal vl. Jadwal lama yang belum dicentang dianggap videotron, sama seperti di server. */
 function layananDi(e) {
   var t = e.teknis || {}, l = LAYANAN.filter(function (x) { return t[x[0]]; });
-  return l.length ? l : [LAYANAN[0]];
+  return l.length ? l : [t.rigging ? RIGGING : LAYANAN[0]];
 }
 function labelAcara(e) { return e.jenis === 'vl' ? layananDi(e).map(function (x) { return x[1]; }).join(', ').replace(/, ([^,]*)$/, ' & $1') : S.jenis[e.jenis].label; }
 function warnaAcara(e) { return e.jenis === 'vl' ? layananDi(e)[0][2] : S.jenis[e.jenis].warna; }
@@ -1530,7 +1532,7 @@ function tampilBentrok(daftar, lanjut) {
 
 // ---------- Pembayaran, invoice, kwitansi, foto bukti ----------
 /** Ada lighting memakai RD Lighting, videotron tanpa lighting memakai Planet Videotron, lainnya Planet Production. */
-function kopOtomatis(e) { var t = e.teknis || {}; return e.jenis !== 'vl' || tanpaNota(e) ? 'pp' : t.lighting ? 'rd' : 'pv'; }
+function kopOtomatis(e) { var t = e.teknis || {}; return e.jenis !== 'vl' ? 'pp' : t.lighting ? 'rd' : layananDi(e)[0][0] === 'videotron' ? 'pv' : 'pp'; }
 
 function modalBayar(e) {
   var m = modal((biaya(e) ? 'Bayaran artis: ' : 'Pembayaran: ') + (e.jenis === 'talent' ? e.detail : e.judul), [], [btn('Selesai', '', function () { m.tutup(); kerangka(); })], false, true);
